@@ -24,3 +24,7 @@ jobs:
         run: |
           export HOME="$(mktemp -d)"
           printf '0\n' | python3 premium.py
+      - name: Check base installer syntax and plan
+        run: |
+          bash -n lib/install.sh
+          bash genz.sh --plan
