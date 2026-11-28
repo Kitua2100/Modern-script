@@ -11,10 +11,10 @@ def online_summary(samples, now, max_age=30):
         raise ValueError("Invalid freshness window")
     result={}
     for username,count,observed in samples:
+        if username in result:
+            raise ValueError("Duplicate observation")
         if type(count) is not int or count < 0 or not 0 <= now-observed <= max_age:
             result[username]=None
-        elif username in result:
-            raise ValueError("Duplicate observation")
         else:
             result[username]=count
     return result
