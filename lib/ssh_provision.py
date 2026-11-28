@@ -11,6 +11,10 @@ def provision_locked(db, username, *, confirmed=False):
     if confirmed is not True or os.geteuid() != 0:
         raise PermissionError("Explicit administrator approval required")
     initialize_ownership(db)
+    row = db.execute("SELECT protocol, expires_at FROM accounts WHERE username=?", (username,)).fetchone()
+    import time
+    if row is None or row[0] != "ssh" or row[1] <= int(time.time()):
+        raise ValueError("A current SSH subscription is required")
     if db.execute("SELECT 1 FROM ssh_ownership WHERE username = ?", (username,)).fetchone():
         raise ValueError("Ownership record already exists")
     if inspect_identity(username)["status"] != "absent":
