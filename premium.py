@@ -8,6 +8,11 @@ from datetime import datetime, timezone
 from contextlib import closing
 from lib.accounts import initialize, create_account, list_accounts, change_account, search_accounts, expire_accounts
 
+from lib.database import initialize_all
+from lib.admin_views import dashboard_counts
+from lib.ssh_inspect import inspect_identity
+from lib.readiness import show_readiness
+
 def show(rows):
     print("Username | Protocol | Type | Expiry (UTC) | Desired status")
     for name, protocol, kind, expiry, status in rows:
@@ -24,7 +29,7 @@ def menu(db):
         print("\nFRANCIS TECHNOLOGIES KENYA — Premium management preview")
         print("Developer WhatsApp: +254717640862")
         print("Metadata only; no live VPN access is changed.")
-        print("1 Create premium\n2 Create trial\n3 Renew\n4 Activate\n5 Deactivate\n6 Delete\n7 List\n8 Search\n9 Expired\n10 Process expiry\n0 Return")
+        print("1 Create premium\n2 Create trial\n3 Renew\n4 Activate\n5 Deactivate\n6 Delete\n7 List\n8 Search\n9 Expired\n10 Process expiry\n11 Subscription statistics\n12 Inspect SSH identity\n13 Dependency readiness\n0 Return")
         try:
             choice = input("Select: ").strip()
             if choice == "0":
@@ -62,6 +67,12 @@ def menu(db):
                 show([row for row in list_accounts(db) if row[-1] == "expired"])
             elif choice == "10":
                 print("Expired records disabled:", expire_accounts(db))
+            elif choice == "11":
+                print("Desired subscription states:", dashboard_counts(db, int(time.time())))
+            elif choice == "12":
+                print(inspect_identity(input("Username: ").strip()))
+            elif choice == "13":
+                show_readiness()
             else:
                 print("Invalid selection")
         except (ValueError, sqlite3.Error, OverflowError) as exc:
@@ -79,7 +90,7 @@ def main():
     if path.is_symlink() or (path.exists() and (path.stat().st_uid != os.getuid() or path.stat().st_mode & 0o077)):
         raise SystemExit("Unsafe database file permissions")
     with closing(sqlite3.connect(path)) as db:
-        initialize(db)
+        initialize_all(db)
         menu(db)
 
 if __name__ == "__main__":
