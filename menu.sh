@@ -30,11 +30,12 @@ case "${1:-}" in
 esac
 while true; do
     dashboard
-    printf '\n1. Service status\n2. Server diagnostics\n0. Exit\n'
+    printf '\n1. Service status\n2. Server diagnostics\n3. Premium user management\n0. Exit\n'
     read -r -p 'Select option: ' choice || exit 0
     case "$choice" in
         1) service_status ;;
         2) preflight || printf 'Preflight did not pass.\n' ;;
+        3) python3 "$BASE/premium.py" || printf 'Premium panel failed.\n' ;;
         0) exit 0 ;;
         *) printf 'Invalid selection.\n' ;;
     esac
