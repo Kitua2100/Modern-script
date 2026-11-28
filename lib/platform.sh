@@ -5,7 +5,7 @@ detect_platform() {
     local ID="" VERSION_ID=""
     . /etc/os-release
     case "$ID:$VERSION_ID" in
-        ubuntu:20.04|ubuntu:22.04|ubuntu:24.04|debian:12|debian:13) ;;
+        ubuntu:20.04|ubuntu:22.04|ubuntu:24.04|ubuntu:26.04|debian:11|debian:12|debian:13) ;;
         *) printf 'Unsupported or untested OS: %s %s\n' "$ID" "$VERSION_ID" >&2; return 1 ;;
     esac
     case "$(uname -m)" in
@@ -13,7 +13,7 @@ detect_platform() {
         *) printf '%s\n' 'Unsupported architecture.' >&2; return 1 ;;
     esac
     printf 'OS: %s %s\nArchitecture: %s\n' "$ID" "$VERSION_ID" "$(uname -m)"
-    if [[ "$ID:$VERSION_ID" == ubuntu:20.04 ]]; then
-        printf '%s\n' 'Warning: verify extended security maintenance before deployment.'
+    if [[ "$ID:$VERSION_ID" == ubuntu:20.04 || "$ID:$VERSION_ID" == debian:11 ]]; then
+        printf '%s\n' 'Warning: verify current security maintenance before deployment.'
     fi
 }
