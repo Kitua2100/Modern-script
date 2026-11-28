@@ -40,3 +40,41 @@ These commands are read-only. The panel shows hostname, kernel, CPU cores, uptim
 ## Premium subscriptions (in development)
 
 SQLite metadata foundation supports premium/trial records, expiry timestamps, validated usernames and protocol labels. New records are disabled by default. Metadata activation, deactivation, renewal, deletion, search and expiry processing are implemented. Lifecycle changes are recorded in a transactional audit table. Online detection, scheduled expiry, panel integration and real VPN enforcement remain pending. No credentials are stored by this foundation.
+
+## Server installation (development preview only)
+
+Use a separate Ubuntu or Debian test VPS with systemd. Do not deploy this preview as a production VPN service.
+
+1. Connect to your server using SSH: `ssh YOUR_USER@YOUR_SERVER_IP`.
+2. Install the development prerequisites:
+
+   ```bash
+   sudo apt-get update
+   sudo apt-get install -y git python3
+   ```
+
+3. Clone the private repository using an authorized GitHub account and SSH key or HTTPS personal access token with repository read access. Never put tokens in commands or repository URLs.
+
+   ```bash
+   git clone https://github.com/Kitua2100/Modern-script.git
+   cd Modern-script
+   ```
+
+4. Run the read-only compatibility check and tests:
+
+   ```bash
+   bash genz.sh --check
+   python3 -m unittest discover -s tests
+   ```
+
+5. Open the development panel:
+
+   ```bash
+   bash menu.sh
+   ```
+
+   Select 0 to exit. The panel does not install VPN services or create live VPN accounts.
+
+To update the preview, run `git pull --ff-only` from the repository directory and rerun the tests. To remove the preview, remove only the cloned project directory after preserving any local data you need.
+
+Production installation, service configuration, firewall changes, credential provisioning and uninstall procedures will be documented when implemented and tested. Do not run the legacy installer as a substitute.
