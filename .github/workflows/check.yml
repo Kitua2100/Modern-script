@@ -20,3 +20,7 @@ jobs:
         run: printf '0\n' | bash menu.sh
       - name: Test subscription database
         run: python3 -m unittest discover -s tests
+      - name: Check premium panel startup and exit
+        run: |
+          export HOME="$(mktemp -d)"
+          printf '0\n' | python3 premium.py
