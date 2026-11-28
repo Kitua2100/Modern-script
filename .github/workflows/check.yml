@@ -50,3 +50,27 @@ jobs:
               bash genz.sh --plan
               PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
             '
+
+  openvpn-test-material:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the OpenVPN test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends openvpn easy-rsa iproute2 iputils-ping
+      - name: Verify generated credentials and profiles
+        run: |
+          set -euo pipefail
+          test_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$test_dir"' EXIT
+          pki="$test_dir/credentials"
+          bash deployment/create-openvpn-test-pki.sh "$pki"
+          openssl verify -crl_check -CRLfile "$pki/server/crl.pem" -CAfile "$pki/server/ca.crt" -purpose sslserver "$pki/server/server.crt"
+          openssl verify -crl_check -CRLfile "$pki/server/crl.pem" -CAfile "$pki/server/ca.crt" -purpose sslclient "$pki/client/client.crt"
+          for transport in tcp udp; do
+            python3 deployment/render-openvpn.py --network 10.81.0.0/24 --port 1194 --transport "$transport" --openvpn-version 2.6 > "$test_dir/server-$transport.conf"
+            python3 deployment/render-openvpn-client.py --host vpn.example.com --port 1194 --transport "$transport" --server-name modern-test-server --ca "$pki/client/ca.crt" --cert "$pki/client/client.crt" --key "$pki/client/client.key" --tls-crypt "$pki/client/tls-crypt.key" --output "$test_dir/client-$transport.ovpn"
+            test "$(stat -c %a "$test_dir/client-$transport.ovpn")" = 600
+          done
+          bash deployment/check-openvpn-loopback.sh "$pki"

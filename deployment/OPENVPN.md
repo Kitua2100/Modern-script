@@ -16,6 +16,22 @@ mode 0600. Issue a separate client certificate with the client authentication
 purpose and use a server certificate with the server authentication purpose.
 Keep the CA signing key off the VPN host.
 
+For an isolated acceptance test, install `easy-rsa` and `openvpn` on a
+trusted machine and run:
+
+```bash
+bash deployment/create-openvpn-test-pki.sh ./openvpn-test
+```
+
+This creates a temporary CA, server and client identities, a CRL and a TLS
+crypt key. Use `modern-test-server` as the certificate name in the client
+renderer. Copy only the contents of `server/` into the server PKI path and
+use `client/` to render the client profiles. Keep `pki/` on the machine
+running Easy-RSA. These short-lived credentials are for the test only.
+The OpenVPN CI job uses these files to test tunnel traffic over TCP and UDP
+between isolated local peers. The VPS acceptance test also covers provider
+ingress rules and revocation.
+
 ## Client profiles
 
 Make the client profile on a trusted machine using the issued client

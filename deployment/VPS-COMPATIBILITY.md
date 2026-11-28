@@ -27,6 +27,8 @@ matrix. See the [Debian LTS notice](https://www.debian.org/News/2026/20260831).
 
 ## Check a new host
 
+For an SSH session from a phone, see the [Termius test checklist](TERMIUS-TEST.md).
+
 1. Run `bash genz.sh --check` and `bash deployment/check-packages.sh`.
 2. Run `ip -brief address` and `sudo ss -lntup`. Identify an available
    address and port. When a public address is mapped to a private VPS address,
