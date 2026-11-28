@@ -86,3 +86,7 @@ Run `bash menu.sh` and select 3, or run `python3 premium.py`. Use the same trust
 ## Developer contact
 
 FRANCIS TECHNOLOGIES KENYA — WhatsApp: +254717640862
+
+### Base dependency installer
+
+Run `bash genz.sh --plan` to review the dependency plan without changes. On a supported test server, run `sudo bash genz.sh --install-base` and type `INSTALL` to approve package installation. This refreshes APT indexes and installs Python 3 and CA certificates without permitting package removals. APT may upgrade requested dependencies or run package hooks; review its prompts. No VPN, firewall or SSH configuration is performed. Full installation, rollback and logging are not yet implemented.
