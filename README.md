@@ -39,4 +39,4 @@ These commands are read-only. The panel shows hostname, kernel, CPU cores, uptim
 
 ## Premium subscriptions (in development)
 
-SQLite metadata foundation supports premium/trial records, expiry timestamps, validated usernames and protocol labels. New records are disabled by default. Activation, renewal, deletion, online detection and real VPN enforcement remain pending. No credentials are stored by this foundation.
+SQLite metadata foundation supports premium/trial records, expiry timestamps, validated usernames and protocol labels. New records are disabled by default. Metadata activation, deactivation, renewal, deletion, search and expiry processing are implemented. Lifecycle changes are recorded in a transactional audit table. Online detection, scheduled expiry, panel integration and real VPN enforcement remain pending. No credentials are stored by this foundation.
