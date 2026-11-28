@@ -36,3 +36,7 @@ bash menu.sh --status
 ```
 
 These commands are read-only. The panel shows hostname, kernel, CPU cores, uptime, memory, disk and selected service states. Service status is informational, not proof of VPN readiness. No installation or account management is implemented yet.
+
+## Premium subscriptions (in development)
+
+SQLite metadata foundation supports premium/trial records, expiry timestamps, validated usernames and protocol labels. New records are disabled by default. Activation, renewal, deletion, online detection and real VPN enforcement remain pending. No credentials are stored by this foundation.
