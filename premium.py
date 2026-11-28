@@ -22,6 +22,7 @@ def duration():
 def menu(db):
     while True:
         print("\nFRANCIS TECHNOLOGIES KENYA — Premium management preview")
+        print("Developer WhatsApp: +254717640862")
         print("Metadata only; no live VPN access is changed.")
         print("1 Create premium\n2 Create trial\n3 Renew\n4 Activate\n5 Deactivate\n6 Delete\n7 List\n8 Search\n9 Expired\n10 Process expiry\n0 Return")
         try:
