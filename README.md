@@ -1,0 +1,26 @@
+# Modern-script
+
+Development repository for a modern VPN server management panel.
+
+**Author: FRANCIS TECHNOLOGIES KENYA**
+
+Original project: Kitua2100/script. Preserve original panel names and credits; additional labels in the legacy menu archive still require inspection.
+
+## Development status
+
+Pre-alpha. No production installer or VPN services are ready yet.
+
+## Design requirements
+
+- Target Ubuntu 20.04 (with applicable security maintenance), 22.04, 24.04 and Debian 12/13 initially; compatibility must be tested before claiming support.
+- Preserve SSH access, existing firewall rules and unrelated services.
+- Use supported packages and verified release artifacts.
+- Restrict private key permissions and avoid collecting credentials in logs.
+- Require explicit approval for destructive changes.
+- Provide modular service management, account expiry, backups and diagnostics.
+- Preserve original ownership and attribution. No new license grant is implied.
+
+## Initial audit
+
+Legacy installer removes firewall packages, performs unconditional distribution upgrades, grants excessive TLS key permissions and executes remote installer code. These patterns will not be carried forward. Legacy menu archive must be inspected separately to verify all displayed names.
+
