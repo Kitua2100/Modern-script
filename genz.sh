@@ -3,7 +3,7 @@ set -euo pipefail
 BASE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "$BASE/lib/platform.sh"
 source "$BASE/lib/preflight.sh"
-printf '%s\n' '========================================' '  FRANCIS TECHNOLOGIES KENYA' '  Server management — development build' '========================================'
+printf '%s\n' '========================================' '  FRANCIS TECHNOLOGIES KENYA' '  Developer WhatsApp: +254717640862' '  Server management — development build' '========================================'
 case "${1:---check}" in
     --check) preflight ;;
     --help) printf '%s\n' 'Usage: bash genz.sh --check' 'Read-only preflight; installation is not implemented.' ;;
