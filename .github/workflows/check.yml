@@ -28,3 +28,25 @@ jobs:
         run: |
           bash -n lib/install.sh
           bash genz.sh --plan
+
+  os-compatibility:
+    name: Preview on ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:20.04', 'ubuntu:22.04', 'ubuntu:24.04', 'ubuntu:26.04', 'debian:11', 'debian:12', 'debian:13']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check platform and run tests in the target userspace
+        env:
+          VPS_TEST_IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" -w /src "$VPS_TEST_IMAGE" bash -ec '
+              apt-get update
+              apt-get install -y --no-install-recommends python3 ca-certificates
+              source lib/platform.sh
+              detect_platform
+              bash genz.sh --plan
+              PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
+            '
