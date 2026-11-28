@@ -14,3 +14,7 @@ jobs:
           bash -n lib/preflight.sh
       - name: Check help
         run: bash genz.sh --help
+      - name: Validate panel syntax
+        run: bash -n menu.sh
+      - name: Check panel exit
+        run: printf '0\n' | bash menu.sh
