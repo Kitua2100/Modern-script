@@ -1,0 +1,21 @@
+[Unit]
+Description=Modern-script Xray WebSocket test service
+After=network.target
+
+[Service]
+Type=simple
+User=modern-xray-ws
+Group=modern-xray-ws
+ExecStartPre=/usr/local/bin/xray run -test -config /etc/modern-xray-ws/config.json
+ExecStart=/usr/local/bin/xray run -config /etc/modern-xray-ws/config.json
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
