@@ -90,3 +90,7 @@ FRANCIS TECHNOLOGIES KENYA — WhatsApp: +254717640862
 ### Base dependency installer
 
 Run `bash genz.sh --plan` to review the dependency plan without changes. On a supported test server, run `sudo bash genz.sh --install-base` and type `INSTALL` to approve package installation. This refreshes APT indexes and installs Python 3 and CA certificates without permitting package removals. APT may upgrade requested dependencies or run package hooks; review its prompts. No VPN, firewall or SSH configuration is performed. Full installation, rollback and logging are not yet implemented.
+
+### SSH integration status
+
+Read-only SSH identity policy and inspection are implemented. A policy-compatible Linux identity is not proof of Modern-script ownership or active access. Account creation, credential provisioning, revocation and session detection are not implemented yet. Never modify existing administrator accounts.
