@@ -4,6 +4,11 @@ import re
 import base64
 import binascii
 
+PRIVATE_NETWORKS = tuple(
+    ipaddress.IPv4Network(network)
+    for network in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+)
+
 def port_number(port):
     if type(port) is not int or not 1024 <= port <= 65535:
         raise ValueError("Invalid port")
@@ -11,7 +16,7 @@ def port_number(port):
 
 def openvpn_plan(network, port=1194, *, transport="udp", version=(2, 5)):
     subnet = ipaddress.IPv4Network(network, strict=True)
-    if not any(subnet.subnet_of(ipaddress.IPv4Network(n)) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16")) or not 16 <= subnet.prefixlen <= 28:
+    if not any(subnet.subnet_of(n) for n in PRIVATE_NETWORKS) or not 16 <= subnet.prefixlen <= 28:
         raise ValueError("Use a private IPv4 subnet with prefix 16-28")
     if transport not in ("udp", "tcp"):
         raise ValueError("Use udp or tcp for the OpenVPN transport")
@@ -33,17 +38,21 @@ def openvpn_plan(network, port=1194, *, transport="udp", version=(2, 5)):
         plan["cipher"] = "AES-256-GCM"
     return plan
 
-def wireguard_peer(public_key, address):
+def wireguard_key(encoded):
     try:
-        raw = base64.b64decode(public_key, validate=True)
+        raw = base64.b64decode(encoded, validate=True)
     except (ValueError, TypeError, binascii.Error):
-        raise ValueError("Invalid public key") from None
+        raise ValueError("Invalid WireGuard key") from None
     if len(raw) != 32 or raw == bytes(32):
-        raise ValueError("Invalid public key")
+        raise ValueError("Invalid WireGuard key")
+    return base64.b64encode(raw).decode("ascii")
+
+def wireguard_peer(public_key, address):
+    key = wireguard_key(public_key)
     ip = ipaddress.IPv4Address(address)
-    if not any(ip in ipaddress.IPv4Network(n) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16")):
+    if not any(ip in network for network in PRIVATE_NETWORKS):
         raise ValueError("Private peer address required")
-    return {"PublicKey":base64.b64encode(raw).decode("ascii"),"AllowedIPs":str(ip)+"/32"}
+    return {"PublicKey":key,"AllowedIPs":str(ip)+"/32"}
 
 def websocket_settings(path):
     if not isinstance(path,str) or not re.fullmatch(r"/[A-Za-z0-9_-]{1,64}",path):

@@ -13,3 +13,9 @@ Status: pre-alpha. Supporting modules are not a deployable VPN service.
 - Do not advertise production readiness until these checks pass.
 
 Preview: run python3 -m unittest discover -s tests and bash genz.sh --check on a supported test host.
+
+## Protocol acceptance
+
+See [Oracle protocol acceptance](deployment/ORACLE-TEST.md) for the staged
+test sequence, including the configuration generators and outstanding
+service-level checks.
