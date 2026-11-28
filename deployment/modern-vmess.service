@@ -1,0 +1,22 @@
+[Unit]
+Description=FRANCIS TECHNOLOGIES KENYA VMess service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+ExecStartPre=/usr/local/bin/xray run -test -config ${CREDENTIALS_DIRECTORY}/config.json
+ExecStart=/usr/local/bin/xray run -config ${CREDENTIALS_DIRECTORY}/config.json
+LoadCredential=config.json:/etc/modern-vmess/config.json
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
