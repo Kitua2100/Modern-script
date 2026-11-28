@@ -18,3 +18,5 @@ jobs:
         run: bash -n menu.sh
       - name: Check panel exit
         run: printf '0\n' | bash menu.sh
+      - name: Test subscription database
+        run: python3 -m unittest discover -s tests
