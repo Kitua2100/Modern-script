@@ -14,11 +14,19 @@ from lib.xray_ws_bundle import build_ws_bundle
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("domain")
+    parser.add_argument("domain", nargs="?")
+    parser.add_argument("--prompt-domain", action="store_true")
     parser.add_argument("clients", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--validate", action="store_true")
     args = parser.parse_args()
+    if args.prompt_domain == (args.domain is not None):
+        parser.error("Provide a domain or use --prompt-domain")
+    if args.prompt_domain:
+        try:
+            args.domain = input("Enter your VPN domain name (for example, vpn.example.com): ").strip()
+        except (EOFError, KeyboardInterrupt):
+            parser.exit(1, "\nSetup cancelled.\n")
     try:
         credentials = json.loads(args.clients.read_text(encoding="utf-8"))
         if not isinstance(credentials, dict):

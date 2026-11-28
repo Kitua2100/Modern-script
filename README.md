@@ -96,3 +96,18 @@ Run `bash genz.sh --plan` to review the dependency plan without changes. On a su
 ### SSH integration status
 
 Read-only SSH identity policy and inspection are implemented. A policy-compatible Linux identity is not proof of Modern-script ownership or active access. Account creation, credential provisioning, revocation and session detection are not implemented yet. Never modify existing administrator accounts.
+
+## Interactive domain setup
+
+From the repository directory, run:
+
+```bash
+bash genz.sh --setup clients.json ws-candidate
+```
+
+Enter your own DNS hostname when prompted, such as `vpn.example.com`. The
+setup uses it for the Xray WebSocket bundle's Nginx hostname and certificate
+paths. Prepare the VMess, VLESS and Trojan credentials using the
+[VPS protocol acceptance guide](deployment/ORACLE-TEST.md). Use a new output
+directory. Review the generated configuration before deployment. DNS,
+certificate issuance and service installation are separate steps.

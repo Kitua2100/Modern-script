@@ -9,6 +9,13 @@ case "${1:---check}" in
     --check) preflight ;;
     --plan) install_plan ;;
     --install-base) install_base ;;
-    --help) printf '%s\n' 'Usage: bash genz.sh [--check|--plan|--install-base]' 'Base dependency installation only; VPN provisioning is not implemented.' ;;
+    --setup)
+        if [[ $# -ne 3 ]]; then
+            printf '%s\n' 'Usage: bash genz.sh --setup CLIENTS_JSON OUTPUT_DIRECTORY' >&2
+            exit 2
+        fi
+        exec python3 "$BASE/deployment/render-xray-ws.py" --prompt-domain -- "$2" "$3"
+        ;;
+    --help) printf '%s\n' 'Usage: bash genz.sh [--check|--plan|--install-base|--setup CLIENTS_JSON OUTPUT_DIRECTORY]' 'Setup prompts for a domain and prepares files for review.' ;;
     *) printf '%s\n' 'Unknown option. Use --help.' >&2; exit 2 ;;
 esac
