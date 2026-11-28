@@ -39,7 +39,7 @@ These commands are read-only. The panel shows hostname, kernel, CPU cores, uptim
 
 ## Premium subscriptions (in development)
 
-SQLite metadata foundation supports premium/trial records, expiry timestamps, validated usernames and protocol labels. New records are disabled by default. Metadata activation, deactivation, renewal, deletion, search and expiry processing are implemented. Lifecycle changes are recorded in a transactional audit table. Online detection, scheduled expiry, panel integration and real VPN enforcement remain pending. No credentials are stored by this foundation.
+SQLite metadata foundation supports premium/trial records, expiry timestamps, validated usernames and protocol labels. New records are disabled by default. Metadata activation, deactivation, renewal, deletion, search and expiry processing are implemented. Lifecycle changes are recorded in a transactional audit table. Online detection, scheduled expiry and real VPN enforcement remain pending. No credentials are stored by this foundation.
 
 ## Server installation (development preview only)
 
@@ -78,3 +78,7 @@ Use a separate Ubuntu or Debian test VPS with systemd. Do not deploy this previe
 To update the preview, run `git pull --ff-only` from the repository directory and rerun the tests. To remove the preview, remove only the cloned project directory after preserving any local data you need.
 
 Production installation, service configuration, firewall changes, credential provisioning and uninstall procedures will be documented when implemented and tested. Do not run the legacy installer as a substitute.
+
+### Premium panel preview
+
+Run `bash menu.sh` and select 3, or run `python3 premium.py`. Use the same trusted Linux administrator account consistently: the database is stored in `~/.modern-script/accounts.db` with private permissions. Premium durations are in days, trials in minutes, and expiry is displayed in UTC. Activation changes desired metadata only; no live VPN access or online detection is available yet.
