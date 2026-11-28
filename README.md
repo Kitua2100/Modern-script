@@ -24,3 +24,15 @@ Pre-alpha. No production installer or VPN services are ready yet.
 
 Legacy installer removes firewall packages, performs unconditional distribution upgrades, grants excessive TLS key permissions and executes remote installer code. These patterns will not be carried forward. Legacy menu archive must be inspected separately to verify all displayed names.
 
+
+## Development preview
+
+Run from a checked-out repository on a Linux server:
+
+```bash
+bash genz.sh --check
+bash menu.sh
+bash menu.sh --status
+```
+
+These commands are read-only. The panel shows hostname, kernel, CPU cores, uptime, memory, disk and selected service states. Service status is informational, not proof of VPN readiness. No installation or account management is implemented yet.
