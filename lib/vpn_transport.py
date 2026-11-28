@@ -9,11 +9,29 @@ def port_number(port):
         raise ValueError("Invalid port")
     return port
 
-def openvpn_plan(network, port=1194):
+def openvpn_plan(network, port=1194, *, transport="udp", version=(2, 5)):
     subnet = ipaddress.IPv4Network(network, strict=True)
     if not any(subnet.subnet_of(ipaddress.IPv4Network(n)) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16")) or not 16 <= subnet.prefixlen <= 28:
         raise ValueError("Use a private IPv4 subnet with prefix 16-28")
-    return {"port":port_number(port),"proto":"udp","dev":"tun","server":str(subnet.network_address)+" "+str(subnet.netmask),"data-ciphers":"AES-256-GCM:AES-128-GCM","tls-version-min":"1.2","requires_pki":True}
+    if transport not in ("udp", "tcp"):
+        raise ValueError("Use udp or tcp for the OpenVPN transport")
+    if version < (2, 4):
+        raise ValueError("OpenVPN 2.4 or later is required")
+
+    ciphers = "AES-256-GCM:AES-128-GCM"
+    cipher_option = "ncp-ciphers" if version < (2, 5) else "data-ciphers"
+    plan = {
+        "port": port_number(port),
+        "proto": "tcp-server" if transport == "tcp" else "udp",
+        "dev": "tun",
+        "server": f"{subnet.network_address} {subnet.netmask}",
+        cipher_option: ciphers,
+        "tls-version-min": "1.2",
+        "requires_pki": True,
+    }
+    if cipher_option == "ncp-ciphers":
+        plan["cipher"] = "AES-256-GCM"
+    return plan
 
 def wireguard_peer(public_key, address):
     try:
