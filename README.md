@@ -1,6 +1,7 @@
 # Modern-script
 
-Development repository for a modern VPN server management panel.
+Provider-independent VPS management script for installing, configuring and
+operating VPN and proxy services on a server you administer.
 
 **Author: FRANCIS TECHNOLOGIES KENYA**
 
@@ -12,7 +13,8 @@ Pre-alpha. No production installer or VPN services are ready yet.
 
 ## Design requirements
 
-- Target Ubuntu 20.04 (with applicable security maintenance), 22.04, 24.04 and Debian 12/13 initially; compatibility must be tested before claiming support.
+- Use the same setup on AWS, Akamai Cloud (Linode), Oracle Cloud, Vultr and other providers. Determine compatibility from the VPS operating system and capabilities.
+- Target the Ubuntu and Debian releases in the [VPS compatibility guide](deployment/VPS-COMPATIBILITY.md). Verify each platform before claiming support.
 - Preserve SSH access, existing firewall rules and unrelated services.
 - Use supported packages and verified release artifacts.
 - Restrict private key permissions and avoid collecting credentials in logs.

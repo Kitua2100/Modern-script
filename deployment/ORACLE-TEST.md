@@ -1,10 +1,11 @@
-# Oracle protocol acceptance
+# VPS protocol acceptance
 
 Use a dedicated Ubuntu test VM and keep its administrative SSH session open.
 Run `bash genz.sh --check`, `bash deployment/check-packages.sh`, and
 `python3 -m unittest discover -s tests` first. Check existing listeners with
 `sudo ss -lntup` before binding a new port. Keep each temporary listener
-restricted to the test client's source address in Oracle and the VM firewall.
+restricted to the test client's source address in the provider firewall,
+where applicable, and the VPS firewall.
 
 | Protocol | Profile or procedure | Live acceptance |
 | --- | --- | --- |
@@ -75,6 +76,6 @@ restart it and confirm the old one fails.
 For each test, record the OS, architecture, daemon version, successful and
 failed authentication results, and restart result. Stop the temporary test
 services, remove their Oracle ingress rules and remove test credentials
-from the devices when finished. Repeat on each supported OS before making
+from the devices when finished. Repeat on each target OS before making
 any compatibility claim. Automated premium-account enforcement, quotas,
 and production deployment remain separate release gates.

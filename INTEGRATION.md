@@ -16,6 +16,6 @@ Preview: run python3 -m unittest discover -s tests and bash genz.sh --check on a
 
 ## Protocol acceptance
 
-See [Oracle protocol acceptance](deployment/ORACLE-TEST.md) for the staged
-test sequence, including the configuration generators and outstanding
-service-level checks.
+See [VPS compatibility](deployment/VPS-COMPATIBILITY.md) for the target
+platforms and [protocol acceptance](deployment/ORACLE-TEST.md) for the test
+sequence to run on each provider.
