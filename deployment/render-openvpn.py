@@ -15,6 +15,7 @@ def main():
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--transport", choices=("tcp", "udp"), required=True)
     parser.add_argument("--openvpn-version", required=True, help="Installed OpenVPN version")
+    parser.add_argument("--pki-directory", default="/etc/openvpn/server/modern-script")
     args = parser.parse_args()
     match = re.fullmatch(r"(\d+)\.(\d+)(?:\.\d+)?", args.openvpn_version)
     if not match:
@@ -28,7 +29,9 @@ def main():
     except ValueError as exc:
         parser.error(str(exc))
 
-    pki = "/etc/openvpn/server/modern-script"
+    pki = args.pki_directory.rstrip("/")
+    if not re.fullmatch(r"/[A-Za-z0-9._/-]+", pki):
+        parser.error("Use an absolute PKI directory without spaces or special characters")
     for directive, value in plan.items():
         if directive != "requires_pki":
             print(f"{directive} {value}")
