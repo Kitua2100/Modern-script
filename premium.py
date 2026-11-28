@@ -12,6 +12,7 @@ from lib.database import initialize_all
 from lib.admin_views import dashboard_counts
 from lib.ssh_inspect import inspect_identity
 from lib.readiness import show_readiness
+from lib.integration_report import integration_report
 
 def show(rows):
     print("Username | Protocol | Type | Expiry (UTC) | Desired status")
@@ -29,7 +30,7 @@ def menu(db):
         print("\nFRANCIS TECHNOLOGIES KENYA — Premium management preview")
         print("Developer WhatsApp: +254717640862")
         print("Metadata only; no live VPN access is changed.")
-        print("1 Create premium\n2 Create trial\n3 Renew\n4 Activate\n5 Deactivate\n6 Delete\n7 List\n8 Search\n9 Expired\n10 Process expiry\n11 Subscription statistics\n12 Inspect SSH identity\n13 Dependency readiness\n0 Return")
+        print("1 Create premium\n2 Create trial\n3 Renew\n4 Activate\n5 Deactivate\n6 Delete\n7 List\n8 Search\n9 Expired\n10 Process expiry\n11 Subscription statistics\n12 Inspect SSH identity\n13 Dependency readiness\n14 Integration report\n0 Return")
         try:
             choice = input("Select: ").strip()
             if choice == "0":
@@ -73,6 +74,8 @@ def menu(db):
                 print(inspect_identity(input("Username: ").strip()))
             elif choice == "13":
                 show_readiness()
+            elif choice == "14":
+                print(integration_report(db))
             else:
                 print("Invalid selection")
         except (ValueError, sqlite3.Error, OverflowError) as exc:
