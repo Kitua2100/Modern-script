@@ -1,0 +1,7 @@
+[Unit]
+Description=Synchronize VMess subscriptions
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/modern-vmess/domain.env
+ExecStart=/usr/bin/python3 /opt/modern-script/deployment/sync-vmess.py ${VMESS_DOMAIN}
+UMask=0077
