@@ -1,0 +1,16 @@
+name: Shell checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate shell syntax
+        run: |
+          bash -n genz.sh
+          bash -n lib/platform.sh
+          bash -n lib/preflight.sh
+      - name: Check help
+        run: bash genz.sh --help
