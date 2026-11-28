@@ -82,3 +82,7 @@ Production installation, service configuration, firewall changes, credential pro
 ### Premium panel preview
 
 Run `bash menu.sh` and select 3, or run `python3 premium.py`. Use the same trusted Linux administrator account consistently: the database is stored in `~/.modern-script/accounts.db` with private permissions. Premium durations are in days, trials in minutes, and expiry is displayed in UTC. Activation changes desired metadata only; no live VPN access or online detection is available yet.
+
+## Developer contact
+
+FRANCIS TECHNOLOGIES KENYA — WhatsApp: +254717640862
