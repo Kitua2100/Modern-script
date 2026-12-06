@@ -1,129 +1,117 @@
 # Modern-script
 
-Provider-independent VPS management script for installing, configuring and
-operating VPN and proxy services on a server you administer.
+Set up and manage VPN, proxy, and restricted SSH services on an Ubuntu or
+Debian VPS you administer. Modern-script is a **deployment preview** with
+separate guides for each protocol.
 
-**Author: FRANCIS TECHNOLOGIES KENYA**
+## Quick start
 
-Original project: Kitua2100/script. Preserve original panel names and credits; additional labels in the legacy menu archive still require inspection.
-
-## Development status
-
-Pre-alpha. No production installer or VPN services are ready yet.
-
-## Design requirements
-
-- Use the same setup on AWS, Akamai Cloud (Linode), Oracle Cloud, Vultr and other providers. Determine compatibility from the VPS operating system and capabilities.
-- Target the Ubuntu and Debian releases in the [VPS compatibility guide](deployment/VPS-COMPATIBILITY.md). Verify each platform before claiming support.
-- Preserve SSH access, existing firewall rules and unrelated services.
-- Use supported packages and verified release artifacts.
-- Restrict private key permissions and avoid collecting credentials in logs.
-- Require explicit approval for destructive changes.
-- Provide modular service management, account expiry, backups and diagnostics.
-- Preserve original ownership and attribution. No new license grant is implied.
-
-## Initial audit
-
-Legacy installer removes firewall packages, performs unconditional distribution upgrades, grants excessive TLS key permissions and executes remote installer code. These patterns will not be carried forward. See the [legacy compatibility comparison](deployment/LEGACY-COMPARISON.md) for the Oracle Ubuntu 24.04 audit.
-
-
-## Development preview
-
-Run from a checked-out repository on a Linux server:
+Use a test VPS with systemd and an administrator account. Connect over SSH,
+then clone the repository and run the compatibility check:
 
 ```bash
+sudo apt-get update
+sudo apt-get install --no-remove --no-install-recommends git python3
+git clone https://github.com/Kitua2100/Modern-script.git
+cd Modern-script
 bash genz.sh --check
+python3 -m unittest discover -s tests -q
 bash menu.sh
-bash menu.sh --status
 ```
 
-These commands are read-only. The panel shows hostname, kernel, CPU cores, uptime, memory, disk and selected service states. Service status is informational, not proof of VPN readiness. No installation or account management is implemented yet.
+Cloning requires GitHub read access while the repository is private. Once it
+is public, the same clone command works without GitHub sign-in.
 
-## Premium subscriptions (in development)
+The compatibility check inspects the host. The menu opens the server dashboard
+and subscription panel. For the optional base package installer, review
+`bash genz.sh --plan`, then run `sudo bash genz.sh --install-base` and type
+`INSTALL`. Follow a protocol guide below to configure and start its service.
 
-SQLite metadata foundation supports premium/trial records, expiry timestamps, validated usernames and protocol labels. New records are disabled by default. Metadata activation, deactivation, renewal, deletion, search and expiry processing are implemented. Lifecycle changes are recorded in a transactional audit table. Online detection, scheduled expiry and real VPN enforcement remain pending. No credentials are stored by this foundation.
+## Compatibility
 
-## Server installation (development preview only)
+- **Target OS:** Ubuntu 20.04, 22.04, 24.04, and 26.04 LTS, plus Debian 12
+  and 13. Ubuntu 20.04 requires applicable security maintenance. Debian 11
+  is available for diagnostics only.
+- **Target architectures:** AMD64 and ARM64. Check the test matrix before
+  deploying to an unverified image, architecture, or provider.
+- **Live baseline:** Oracle Ubuntu 24.04.5 AMD64 passed controlled protocol
+  tests. Other platforms are tracked in the
+  [compatibility guide](deployment/VPS-COMPATIBILITY.md).
 
-Use a separate Ubuntu or Debian test VPS with systemd. Do not deploy this preview as a production VPN service.
+## Choose a protocol
 
-1. Connect to your server using SSH: `ssh YOUR_USER@YOUR_SERVER_IP`.
-2. Install the development prerequisites:
+| Protocol | Start here |
+| --- | --- |
+| VMess, VLESS, and Trojan over WebSocket | [WebSocket, Nginx, and certificate setup](deployment/ORACLE-TEST.md#xray-websocket-and-nginx) |
+| VLESS and Trojan over direct TLS | [Direct TLS setup](deployment/XRAY-TLS.md) |
+| SSH key-only forwarding | [Managed SSH setup](deployment/SSH.md) |
+| OpenVPN TCP and UDP | [OpenVPN server and client profiles](deployment/OPENVPN.md) |
+| WireGuard | [WireGuard peer profiles](deployment/WIREGUARD.md) |
+| Shadowsocks TCP and UDP | [Shadowsocks service setup](deployment/ORACLE-TEST.md#shadowsocks) |
 
-   ```bash
-   sudo apt-get update
-   sudo apt-get install -y git python3
-   ```
+See the [deployment guide](deployment/PROTOCOL-DEPLOYMENT.md) for package and
+service preparation and the [live results](deployment/ORACLE-TEST.md#live-results)
+for the scope of each test. Public reachability and restart recovery still
+need separate verification where the results mark them as pending.
 
-3. Clone the private repository using an authorized GitHub account and SSH key or HTTPS personal access token with repository read access. Never put tokens in commands or repository URLs.
+### WebSocket domain prompt
 
-   ```bash
-   git clone https://github.com/Kitua2100/Modern-script.git
-   cd Modern-script
-   ```
-
-4. Run the read-only compatibility check and tests:
-
-   ```bash
-   bash genz.sh --check
-   python3 -m unittest discover -s tests
-   ```
-
-5. Open the development panel:
-
-   ```bash
-   bash menu.sh
-   ```
-
-   Select 0 to exit. The panel does not install VPN services or create live VPN accounts.
-
-To update the preview, run `git pull --ff-only` from the repository directory and rerun the tests. To remove the preview, remove only the cloned project directory after preserving any local data you need.
-
-Production installation, service configuration, firewall changes, credential provisioning and uninstall procedures will be documented when implemented and tested. Do not run the legacy installer as a substitute.
-
-### Premium panel preview
-
-Run `bash menu.sh` and select 3, or run `python3 premium.py`. Use the same trusted Linux administrator account consistently: the database is stored in `~/.modern-script/accounts.db` with private permissions. Premium durations are in days, trials in minutes, and expiry is displayed in UTC. Activation changes desired metadata only; no live VPN access or online detection is available yet.
-
-## Developer contact
-
-FRANCIS TECHNOLOGIES KENYA — WhatsApp: +254717640862
-
-### Base dependency installer
-
-Run `bash genz.sh --plan` to review the dependency plan without changes. On a supported test server, run `sudo bash genz.sh --install-base` and type `INSTALL` to approve package installation. This refreshes APT indexes and installs Python 3 and CA certificates without permitting package removals. APT may upgrade requested dependencies or run package hooks; review its prompts. No VPN, firewall or SSH configuration is performed. Full installation, rollback and logging are not yet implemented.
-
-### SSH integration status
-
-The [managed SSH preview](deployment/SSH.md) provides a restricted OpenSSH
-configuration and administrator commands for issuing expiring keys and
-revoking them. The premium panel continues to manage subscription metadata.
-Restricted forwarding passed on Oracle Ubuntu 24.04 AMD64 using an isolated
-listener. On-host validation of the issuance and revocation CLI is pending.
-
-## Interactive domain setup
-
-From the repository directory, run:
+After creating the private `clients.json` described in the WebSocket guide:
 
 ```bash
 bash genz.sh --setup clients.json ws-candidate
 ```
 
-Enter your own DNS hostname when prompted, such as `vpn.example.com`. The
-setup uses it for the Xray WebSocket bundle's Nginx hostname and certificate
-paths. Prepare the VMess, VLESS and Trojan credentials using the
-[VPS protocol acceptance guide](deployment/ORACLE-TEST.md). Use a new output
-directory. To validate the Xray candidate with an installed, verified Xray
-binary, use `bash genz.sh --setup --validate clients.json ws-candidate`.
+Enter your own hostname, such as `vpn.example.com`. Use a new output directory.
+The command generates the Xray configuration, an HTTP certificate bootstrap
+site, and an HTTPS WebSocket site. Follow the guide to set up DNS, obtain the
+certificate, and enable the sites in that order. If a verified Xray binary is
+installed, add `--validate` immediately after `--setup` to validate the candidate.
 
-The output contains `config.json`, the HTTP ACME site `nginx-http.conf`, and
-the HTTPS WebSocket site `nginx.conf`. Follow the acceptance guide in that
-order and run `sudo bash genz.sh --check-protocol xray-ws vpn.example.com`
-after obtaining the certificate.
+## Premium and trial accounts
 
-For the direct TLS, OpenVPN, WireGuard and Shadowsocks service paths, see the
-[protocol deployment guide](deployment/PROTOCOL-DEPLOYMENT.md). Consult the
-[acceptance matrix](deployment/ORACLE-TEST.md#live-results) for verified live results.
+Choose **Premium user management** in the menu. Enter validity in days or a
+last valid UTC date for premium accounts. Trials use minutes. New records
+start disabled. The panel stores records under the running account's
+`~/.modern-script/accounts.db`.
 
-See the [legacy expiry comparison](deployment/LEGACY-EXPIRY.md) for date entry,
-managed SSH cleanup, and the current limits on session enforcement.
+Use the [SSH guide](deployment/SSH.md) or
+[standalone VMess guide](deployment/VMESS.md) for live credential management.
+The shared WebSocket bundle uses its own credential files. Account-sharing
+limits are not enforced by live services yet. The
+[expiry comparison](deployment/LEGACY-EXPIRY.md) describes session cleanup
+and which behavior still needs a live test.
+
+## Updates and troubleshooting
+
+From the existing checkout, run:
+
+```bash
+git pull --ff-only
+python3 -m unittest discover -s tests -q
+bash menu.sh --status
+```
+
+Updating the checkout does not replace deployed configurations. Follow the
+protocol guide before applying changes to a live service.
+
+- **Install or startup trouble:** Run `bash genz.sh --check` and
+  `bash deployment/check-packages.sh`. Check the service journal for the
+  unit named in its guide.
+- **Local service works but external clients cannot connect:** Check the guest
+  firewall and the provider's ingress rules. For WebSocket HTTPS, check DNS
+  and certificate availability too.
+- **Reporting a bug:** Open a GitHub issue with the provider, OS version,
+  architecture, protocol, command, and relevant error. Remove credentials
+  and private keys from logs before sharing.
+
+## Credits and license
+
+Modern-script is maintained by **FRANCIS TECHNOLOGIES KENYA**.
+The original project is [Kitua2100/script](https://github.com/Kitua2100/script).
+See the [legacy compatibility comparison](deployment/LEGACY-COMPARISON.md)
+for differences between the projects.
+
+Developer WhatsApp: **+254717640862**.
+
+A license for Modern-script has not been published in this repository.
