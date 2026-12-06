@@ -109,5 +109,10 @@ Enter your own DNS hostname when prompted, such as `vpn.example.com`. The
 setup uses it for the Xray WebSocket bundle's Nginx hostname and certificate
 paths. Prepare the VMess, VLESS and Trojan credentials using the
 [VPS protocol acceptance guide](deployment/ORACLE-TEST.md). Use a new output
-directory. Review the generated configuration before deployment. DNS,
-certificate issuance and service installation are separate steps.
+directory. To validate the Xray candidate with an installed, verified Xray
+binary, use `bash genz.sh --setup --validate clients.json ws-candidate`.
+
+The output contains `config.json`, the HTTP ACME site `nginx-http.conf`, and
+the HTTPS WebSocket site `nginx.conf`. Follow the acceptance guide in that
+order and run `sudo bash genz.sh --check-protocol xray-ws vpn.example.com`
+after obtaining the certificate.

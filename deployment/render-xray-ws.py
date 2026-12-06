@@ -31,7 +31,9 @@ def main():
         credentials = json.loads(args.clients.read_text(encoding="utf-8"))
         if not isinstance(credentials, dict):
             raise ValueError("Expected a JSON credential object")
-        config, nginx = build_ws_bundle(args.domain, credentials)
+        config, bootstrap, https = build_ws_bundle(
+            args.domain, credentials, split_nginx=True
+        )
         if args.validate:
             validate_xray(config)
         os.umask(0o077)
@@ -39,7 +41,8 @@ def main():
         generated = []
         try:
             for name, content in (("config.json", json.dumps(config, indent=2) + "\n"),
-                                  ("nginx.conf", nginx)):
+                                  ("nginx.conf", https),
+                                  ("nginx-http.conf", bootstrap)):
                 path = args.output / name
                 with path.open("x", encoding="utf-8") as stream:
                     generated.append(path)

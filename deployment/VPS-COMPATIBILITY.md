@@ -20,7 +20,8 @@ Provider names indicate deployment targets. Host capabilities can differ
 between images, instance types and plans on the same provider. Protocol
 support is recorded per tested OS, architecture and service version.
 
-Debian 11 is recognized by platform detection for legacy environments.
+Debian 11 is recognized by platform detection for legacy diagnostics. Normal package
+installation is blocked.
 Debian ended its LTS on 31 August 2026 and standard-image package downloads
 failed in our compatibility run. Debian 11 is outside the release test
 matrix. See the [Debian LTS notice](https://www.debian.org/News/2026/20260831).
@@ -28,14 +29,20 @@ matrix. See the [Debian LTS notice](https://www.debian.org/News/2026/20260831).
 ## Check a new host
 
 1. Run `bash genz.sh --check` and `bash deployment/check-packages.sh`.
-2. Run `ip -brief address` and `sudo ss -lntup`. Identify an available
+2. Run `bash genz.sh --check-protocol PROTOCOL` for the intended default
+   listeners. Checks inspect local state and return a nonzero status when a
+   prerequisite is missing or a listener conflicts. For the WebSocket bundle,
+   add the domain after certificate issuance to check the generated certificate
+   paths. Use elevated privileges for listener ownership and private key
+   readability checks. Confirm custom ports separately.
+3. Run `ip -brief address` and `sudo ss -lntup`. Identify an available
    address and port. When a public address is mapped to a private VPS address,
    bind the service to the address assigned inside the VPS and give clients
    the reachable public address or DNS name.
-3. Check the host firewall and any upstream provider firewall separately.
+4. Check the host firewall and any upstream provider firewall separately.
    Limit temporary test rules to your test client. Keep administrative SSH
    reachable while changing listeners or firewall rules.
-4. Follow the [protocol acceptance checklist](ORACLE-TEST.md) and record the
+5. Follow the [protocol acceptance checklist](ORACLE-TEST.md) and record the
    provider, OS, CPU architecture, service versions and results.
 
 ## Evidence required before release
