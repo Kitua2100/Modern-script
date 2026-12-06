@@ -124,3 +124,6 @@ after obtaining the certificate.
 For the direct TLS, OpenVPN, WireGuard and Shadowsocks service paths, see the
 [protocol deployment guide](deployment/PROTOCOL-DEPLOYMENT.md). Consult the
 [acceptance matrix](deployment/ORACLE-TEST.md#live-results) for verified live results.
+
+See the [legacy expiry comparison](deployment/LEGACY-EXPIRY.md) for date entry,
+managed SSH cleanup, and the current limits on session enforcement.
