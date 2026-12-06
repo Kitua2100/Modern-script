@@ -70,6 +70,16 @@ bundle reads static credentials from the generated configuration.
 
 ## Shadowsocks
 
+For a supervised service use the dedicated
+[Shadowsocks unit](modern-shadowsocks.service). Create a system account and
+group named `modern-shadowsocks`. Install the generated configuration as
+`/etc/modern-shadowsocks/config.json`, owned by root with group
+`modern-shadowsocks` and mode 0640. Use a root-owned parent directory with that
+group and mode 0750. Install the unit under `/etc/systemd/system/`, validate it
+with `systemd-analyze verify`, run `systemctl daemon-reload`, and start the
+service. Use either the bundled service or the foreground test below for a
+given port.
+
 Install `shadowsocks-libev` on the test host and generate a random password
 with `umask 077` and `openssl rand -hex 32 > ss-password`. Pass the VM's
 actual interface address as `--listen` for a remote client.

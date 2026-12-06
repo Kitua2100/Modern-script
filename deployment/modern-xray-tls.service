@@ -1,0 +1,20 @@
+[Unit]
+Description=Modern-script direct TLS Xray service
+After=network.target
+
+[Service]
+User=modern-xray-tls
+Group=modern-xray-tls
+ExecStartPre=/usr/local/bin/xray run -test -config /etc/modern-xray-tls/config.json
+ExecStart=/usr/local/bin/xray run -config /etc/modern-xray-tls/config.json
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

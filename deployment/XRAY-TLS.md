@@ -19,14 +19,24 @@ Review the ports and allow only the test client to reach them.
 
 ```bash
 python3 deployment/render-xray-tls.py --clients clients.json \
-  --certificate /absolute/path/fullchain.pem --private-key /absolute/path/privkey.pem \
+  --certificate /etc/modern-xray-tls/fullchain.pem --private-key /etc/modern-xray-tls/privkey.pem \
   --output direct-tls.json --validate
 ```
 
 The optional validation uses `/usr/local/bin/xray`. The renderer will only
-create a new mode-0600 config file. Run Xray with that file under the dedicated
-identity on the test host. Avoid editing the VMess service or using its config
-directory for this test.
+create a new mode-0600 config file. For the bundled unit, create a dedicated system account and group named
+`modern-xray-tls`. Install the candidate as `/etc/modern-xray-tls/config.json`,
+owned by root with group `modern-xray-tls` and mode 0640. Use a root-owned
+parent directory with that group and mode 0750. Install the certificate and
+key at the rendered paths with the same ownership and permissions. Keep
+the WebSocket service on its existing unit, ports and configuration.
+
+Install `modern-xray-tls.service` into `/etc/systemd/system/`, validate with
+`sudo systemd-analyze verify /etc/systemd/system/modern-xray-tls.service`,
+run `sudo systemctl daemon-reload`, and start the service. The pre-start
+check validates the configuration using the service identity. If you copy
+certificates from an ACME client, update the dedicated copies and restart
+this service after each renewal.
 
 Configure clients for RAW (TCP) with TLS and certificate verification enabled.
 Use the certificate's DNS hostname for the server address and TLS server name.

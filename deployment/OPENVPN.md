@@ -9,6 +9,12 @@ python3 deployment/render-openvpn.py --network 10.81.0.0/24 --port 1194 --transp
 python3 deployment/render-openvpn.py --network 10.82.0.0/24 --port 1194 --transport tcp --openvpn-version 2.6 > modern-tcp.conf
 ```
 
+For isolated testing pass `--listen 127.0.0.1` and use a dedicated
+`--pki-dir` under a protected test directory. To accept remote traffic on a
+VPS with public-to-private addressing, pass the local interface address and
+put the public IP or DNS name in the client profile. Existing invocations
+continue to use OpenVPN's default bind and the existing PKI path.
+
 Choose separate private subnets that do not overlap existing routes. Provision
 a dedicated CA, server certificate and key, current CRL and TLS crypt key at
 the paths in the output. Keep the server and TLS crypt keys root-owned with
