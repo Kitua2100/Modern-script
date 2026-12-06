@@ -9,7 +9,7 @@ where applicable, and the VPS firewall.
 
 | Protocol | Profile or procedure | Live acceptance |
 | --- | --- | --- |
-| OpenSSH | Existing OpenSSH test login | Confirm key authentication and reconnect using a separate test identity. Modern-script provisioning and expiry enforcement are pending. |
+| OpenSSH | [Managed SSH forwarding preview](SSH.md) | Verify the permitted forward, prohibited destination, shell denial, expiry and revocation for a dedicated test identity. |
 | OpenVPN | [OpenVPN server and client profiles](OPENVPN.md) | Verify TCP and UDP traffic, restart recovery and rejection of a revoked certificate. |
 | WireGuard | [WireGuard service preview](WIREGUARD.md) | Verify the handshake, tunnel traffic, restart recovery and peer removal. |
 | VLESS and Trojan over TLS | [Direct TLS preview](XRAY-TLS.md) | Verify both authenticated paths and rejection of wrong credentials. |
@@ -105,7 +105,7 @@ Ubuntu baseline for the other providers.
 
 | Provider | OS | Architecture | Live status |
 | --- | --- | --- | --- |
-| Oracle OCI | Ubuntu 24.04.5 LTS | AMD64 | Xray WebSocket backend verified. Certificate issuance and Nginx activation verified. External authentication results and other protocols pending. |
+| Oracle OCI | Ubuntu 24.04.5 LTS | AMD64 | Xray WebSocket backend verified. Certificate issuance and Nginx activation verified. External Xray authentication results pending. Restricted SSH forwarding passed on loopback. |
 | Oracle OCI | Ubuntu 24.04 | ARM64 | Pending |
 | Oracle OCI | Debian 13 | AMD64 | Pending |
 | Oracle OCI | Debian 13 | ARM64 | Pending |
