@@ -49,8 +49,9 @@ class ExpiryTest(unittest.TestCase):
 
             with patch.dict(reconcile.__globals__, {
                 "inspect_identity": identity, "require_root_path": lambda path: None,
+                "disconnect_workers": lambda targets: len(targets),
             }):
-                self.assertEqual(reconcile(db, directory, 100), (3, ["conflict"]))
-                self.assertEqual(reconcile(db, directory, 100), (0, ["conflict"]))
+                self.assertEqual(reconcile(db, directory, 100), (3, ["conflict"], 3))
+                self.assertEqual(reconcile(db, directory, 100), (0, ["conflict"], 3))
             self.assertEqual(sorted(p.name for p in directory.iterdir()),
                              ["msvpn_active", "msvpn_conflict"])

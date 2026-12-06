@@ -49,15 +49,21 @@ sudo -H python3 deployment/manage-ssh.py revoke alice
 
 Revoke the key before deactivating or deleting the subscription in the panel.
 The panel still changes metadata only. Renewal requires issuing a new key
-record with the new expiry. Expiry and revocation prevent new authentication.
-They do not terminate a connection that has already authenticated. Automatic key cleanup is available through reconciliation below. Active-session termination remains pending.
+record with the new expiry. Key expiry blocks new authentication. Explicit revocation and reconciliation
+also signal OpenSSH workers owned by the verified managed UID. This requires
+Linux pidfds and Python 3.9 or later for active disconnects. On an older
+runtime the key removal still blocks new authentication and the disconnect
+command reports the missing capability.
 
 ## Periodic cleanup
 
 Run `sudo -H python3 deployment/manage-ssh.py reconcile` to remove managed
 key files for disabled, expired, deleted or reassigned subscriptions. The
 command checks ownership against the database and Linux identity before
-unlinking a key. It leaves Linux accounts and active connections alone.
+unlinking a key and signals matching OpenSSH workers. It preserves Linux
+accounts and ignores processes belonging to other users or executables.
+A session disconnect is verified only after the test tunnel stops carrying
+traffic. Test on the isolated daemon before enabling the timer on the VPS.
 
 For automatic cleanup on Ubuntu or Debian, install the project into
 `/opt/modern-script` as root with no write permission for unprivileged users.
@@ -66,5 +72,6 @@ administrator database at `/root/.modern-script/accounts.db`. Install both
 units under `/etc/systemd/system/`, run `systemctl daemon-reload`, then start
 the service once and inspect its result before enabling the timer with
 `sudo systemctl enable --now modern-ssh-reconcile.timer`. The timer runs the
-cleanup about once a minute. Start a fresh client connection when testing
-revocation. An already authenticated tunnel can continue until it disconnects.
+cleanup about once a minute. Keep a managed tunnel open while testing revocation. Verify traffic stops
+on that connection, then check that a new login is rejected and the
+administrator session still works.

@@ -21,6 +21,7 @@ from lib.ssh_inspect import inspect_identity
 from lib.ssh_ownership import require_owned_identity
 from lib.ssh_policy import system_username, validate_subscription
 from lib.ssh_provision import provision_locked
+from lib.ssh_sessions import disconnect_workers
 
 
 def require_root_path(path, *, directory=False, private=False):
@@ -51,6 +52,7 @@ def install_key(directory, target, line):
 def reconcile_keys(db, directory, now):
     revoked = 0
     skipped = []
+    inactive_uids = set()
     with db:
         db.execute("BEGIN IMMEDIATE")
         rows = db.execute("""
@@ -64,16 +66,19 @@ def reconcile_keys(db, directory, now):
             try:
                 name = system_username(username)
                 target = directory / name
+                identity = inspect_identity(username)
+                require_owned_identity(db, username, identity)
+                inactive_uids.add(identity["uid"])
                 if not target.exists() and not target.is_symlink():
                     continue
-                require_owned_identity(db, username, inspect_identity(username))
                 require_root_path(target)
             except (ValueError, FileNotFoundError):
                 skipped.append(username)
                 continue
             target.unlink()
             revoked += 1
-    return revoked, skipped
+        signaled = disconnect_workers(inactive_uids)
+    return revoked, skipped, signaled
 
 
 def manage(args):
@@ -91,8 +96,8 @@ def manage(args):
         try:
             fcntl.flock(descriptor, fcntl.LOCK_EX)
             if args.action == "reconcile":
-                revoked, skipped = reconcile_keys(db, directory, int(time.time()))
-                print(f"Removed {revoked} inactive SSH key(s)")
+                revoked, skipped, signaled = reconcile_keys(db, directory, int(time.time()))
+                print(f"Removed {revoked} inactive SSH key(s); signaled {signaled} SSH worker(s)")
                 if skipped:
                     raise ValueError(f"Skipped {len(skipped)} key(s) with unverified ownership")
                 return
@@ -102,7 +107,8 @@ def manage(args):
             if args.action == "revoke":
                 require_owned_identity(db, args.username, identity)
                 target.unlink(missing_ok=True)
-                print(f"Key revoked for {name}. Existing SSH connections must be closed separately.")
+                signaled = disconnect_workers({identity["uid"]})
+                print(f"Key revoked for {name}; signaled {signaled} SSH worker(s)")
                 return
 
             row = db.execute("SELECT protocol, enabled, expires_at FROM accounts WHERE username=?",

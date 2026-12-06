@@ -6,9 +6,9 @@ at `fe31238` was inspected as data. The entries `addssh`, `addws`, `xp`,
 
 | Behavior | Legacy script | Modern-script |
 | --- | --- | --- |
-| SSH expiry | Creates day-based Linux account expiry. The nightly `xp` job scans expiry fields for Linux accounts and force-deletes expired users. | Issued keys carry a UTC expiry. The optional reconciliation timer removes inactive keys only after verifying account ownership. |
+| SSH expiry | Creates day-based Linux account expiry. The nightly `xp` job scans expiry fields for Linux accounts and force-deletes expired users. | Issued keys carry a UTC expiry. The optional timer verifies ownership, removes inactive keys, and signals the managed account’s OpenSSH workers. |
 | VMess expiry | The nightly job edits tagged account sections and restarts the shared Xray service. | Standalone VMess sync filters active subscriptions, validates the new configuration and applies it when changed. A restart can interrupt other clients on that instance. The shared WebSocket bundle still uses static credentials. |
-| SSH concurrent sessions | `tendang` estimates counts from SSH logs and processes and can kill collected PIDs or delete users. | Credential expiry and revocation cover new authentication. Active-session termination and per-account concurrency limits still need an enforcement design. |
+| SSH concurrent sessions | `tendang` estimates counts from SSH logs and processes and can kill collected PIDs or delete users. | Revocation targets verified OpenSSH workers using stable Linux process handles. Per-account concurrency limits still need an enforcement design. |
 | VMess sharing and quotas | Counts IPs from recent access logs. Legacy limit routines can remove user configuration and restart Xray. | The usage model stores quota and connection limits. Live services still need reliable admission and accounting integration. An IP count is not a device or person count. |
 
 Premium subscriptions and renewals accept days or a last valid UTC date.
