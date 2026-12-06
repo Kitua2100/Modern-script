@@ -105,7 +105,7 @@ Ubuntu baseline for the other providers.
 
 | Provider | OS | Architecture | Live status |
 | --- | --- | --- | --- |
-| Oracle OCI | Ubuntu 24.04.5 LTS | AMD64 | Xray WebSocket backend verified. Public TLS and other protocols pending. |
+| Oracle OCI | Ubuntu 24.04.5 LTS | AMD64 | Xray WebSocket backend verified. Certificate issuance and Nginx activation verified. External authentication results and other protocols pending. |
 | Oracle OCI | Ubuntu 24.04 | ARM64 | Pending |
 | Oracle OCI | Debian 13 | AMD64 | Pending |
 | Oracle OCI | Debian 13 | ARM64 | Pending |
@@ -125,8 +125,18 @@ its three loopback listeners on service restart and boot, and returned a
 WebSocket upgrade for each route after the service restart. The authentication
 test used a controlled loopback client to fetch `https://example.com/` through
 Xray before and after reboot. The negative test used deliberately invalid
-credentials. Public DNS, certificate issuance, external TLS through Nginx,
-and account-panel provisioning were outside this run.
+credentials. The later public TLS setup resolved the test hostname, issued
+a Let's Encrypt certificate, passed `nginx -t`, and left Nginx and Xray
+active. External per-protocol authentication results and account-panel
+provisioning were still pending.
+
+On the Oracle Ubuntu image, the challenge file worked locally but public
+HTTP failed because the guest INPUT chain rejected new traffic before any
+web-port rule. Check `sudo iptables -L INPUT -n -v --line-numbers` on hosts
+using iptables and inspect OCI ingress separately. Allow HTTP and HTTPS
+through the existing firewall manager and verify the challenge URL from
+outside the VPS before retrying issuance. Verify persistence through the
+same firewall manager before rebooting.
 
 For authentication testing, use a reachable public destination you are
 authorized to test. Xray's default server-side freedom policy can block a
