@@ -95,7 +95,11 @@ Run `bash genz.sh --plan` to review the dependency plan without changes. On a su
 
 ### SSH integration status
 
-Read-only SSH identity policy and inspection are implemented. A policy-compatible Linux identity is not proof of Modern-script ownership or active access. Account creation, credential provisioning, revocation and session detection are not implemented yet. Never modify existing administrator accounts.
+The [managed SSH preview](deployment/SSH.md) provides a restricted OpenSSH
+configuration and administrator commands for issuing expiring keys and
+revoking them. The premium panel continues to manage subscription metadata.
+Restricted forwarding passed on Oracle Ubuntu 24.04 AMD64 using an isolated
+listener. On-host validation of the issuance and revocation CLI is pending.
 
 ## Interactive domain setup
 
