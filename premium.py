@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Local subscription management preview; no VPN access is provisioned."""
 import os
+import re
 import sqlite3
 import time
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import date, datetime, time as midnight_time, timedelta, timezone
 from contextlib import closing
 from lib.accounts import initialize, create_account, list_accounts, change_account, search_accounts, expire_accounts
 
@@ -20,11 +21,22 @@ def show(rows):
     for name, protocol, kind, expiry, status in rows:
         print(name, protocol, kind, datetime.fromtimestamp(expiry, timezone.utc).isoformat(), status, sep=" | ")
 
-def duration():
-    days = int(input("Validity in days (1-3650): "))
+def premium_expiry(value, start):
+    """Return an expiry timestamp from a duration or an inclusive UTC date."""
+    if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        day = date.fromisoformat(value) + timedelta(days=1)
+        expiry = int(datetime.combine(day, midnight_time.min, tzinfo=timezone.utc).timestamp())
+        if not start < expiry <= start + 3650 * 86400:
+            raise ValueError("Expiry date must extend validity by no more than 3650 days")
+        return expiry
+    days = int(value)
     if not 1 <= days <= 3650:
         raise ValueError("Invalid duration")
-    return days * 86400
+    return start + days * 86400
+
+
+def ask_expiry(start):
+    return premium_expiry(input("Validity in days (1-3650) or last valid UTC date (YYYY-MM-DD): ").strip(), start)
 
 def menu(db):
     while True:
@@ -40,13 +52,13 @@ def menu(db):
                 name = input("Username: ").strip()
                 protocol = input("Protocol (ssh/openvpn/vmess/vless/trojan/shadowsocks/wireguard): ").strip()
                 if choice == "1":
-                    seconds = duration()
+                    expires_at = ask_expiry(int(time.time()))
                 else:
                     minutes = int(input("Trial minutes (1-1440): "))
                     if not 1 <= minutes <= 1440:
                         raise ValueError("Invalid trial duration")
-                    seconds = minutes * 60
-                create_account(db, name, protocol, "premium" if choice == "1" else "trial", int(time.time()) + seconds)
+                    expires_at = int(time.time()) + minutes * 60
+                create_account(db, name, protocol, "premium" if choice == "1" else "trial", expires_at)
                 print("Disabled subscription record created.")
             elif choice in ("3", "4", "5", "6"):
                 name = input("Username: ").strip()
@@ -56,7 +68,7 @@ def menu(db):
                     row = db.execute("SELECT expires_at FROM accounts WHERE username=?", (name,)).fetchone()
                     if row is None:
                         raise ValueError("Account not found")
-                    expiry = max(int(time.time()), row[0]) + duration()
+                    expiry = ask_expiry(max(int(time.time()), row[0]))
                 if action == "delete" and input("Type DELETE to confirm: ") != "DELETE":
                     continue
                 change_account(db, name, action, expiry)

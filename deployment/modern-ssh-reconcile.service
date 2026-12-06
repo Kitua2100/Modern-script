@@ -1,0 +1,14 @@
+[Unit]
+Description=Revoke inactive Modern-script SSH access
+ConditionPathExists=/root/.modern-script/accounts.db
+ConditionPathIsDirectory=/etc/modern-script/ssh-keys
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -B /opt/modern-script/deployment/manage-ssh.py reconcile
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/modern-script/ssh-keys /root/.modern-script
+CapabilityBoundingSet=CAP_KILL CAP_SYS_PTRACE
+UMask=0077
