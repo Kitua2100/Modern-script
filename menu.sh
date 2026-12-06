@@ -20,7 +20,7 @@ dashboard() {
 }
 service_status() {
     local unit unit_name state
-    for unit in ssh dropbear xray modern-xray-ws modern-vmess modern-vmess-sync nginx haproxy openvpn wg-quick@wg0 certbot.timer; do
+    for unit in ssh dropbear xray modern-xray-ws modern-xray-tls modern-shadowsocks modern-vmess modern-vmess-sync nginx haproxy openvpn wg-quick@wg0 certbot.timer; do
         unit_name="$unit"
         if [[ "$unit" != *.timer ]]; then
             unit_name="$unit.service"

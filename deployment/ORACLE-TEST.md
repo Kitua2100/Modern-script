@@ -70,6 +70,16 @@ bundle reads static credentials from the generated configuration.
 
 ## Shadowsocks
 
+For a supervised service use the dedicated
+[Shadowsocks unit](modern-shadowsocks.service). Create a system account and
+group named `modern-shadowsocks`. Install the generated configuration as
+`/etc/modern-shadowsocks/config.json`, owned by root with group
+`modern-shadowsocks` and mode 0640. Use a root-owned parent directory with that
+group and mode 0750. Install the unit under `/etc/systemd/system/`, validate it
+with `systemd-analyze verify`, run `systemctl daemon-reload`, and start the
+service. Use either the bundled service or the foreground test below for a
+given port.
+
 Install `shadowsocks-libev` on the test host and generate a random password
 with `umask 077` and `openssl rand -hex 32 > ss-password`. Pass the VM's
 actual interface address as `--listen` for a remote client.
@@ -105,7 +115,7 @@ Ubuntu baseline for the other providers.
 
 | Provider | OS | Architecture | Live status |
 | --- | --- | --- | --- |
-| Oracle OCI | Ubuntu 24.04.5 LTS | AMD64 | Xray WebSocket backend verified. Certificate issuance and Nginx activation verified. External Xray authentication results pending. Restricted SSH forwarding passed on loopback. |
+| Oracle OCI | Ubuntu 24.04.5 LTS | AMD64 | WebSocket, direct TLS, Shadowsocks, WireGuard, OpenVPN and restricted SSH passed scoped tests. External authentication and persistent deployment are tracked separately. |
 | Oracle OCI | Ubuntu 24.04 | ARM64 | Pending |
 | Oracle OCI | Debian 13 | AMD64 | Pending |
 | Oracle OCI | Debian 13 | ARM64 | Pending |
@@ -141,3 +151,24 @@ same firewall manager before rebooting.
 For authentication testing, use a reachable public destination you are
 authorized to test. Xray's default server-side freedom policy can block a
 loopback destination even when a client credential is valid.
+
+## Additional Oracle Ubuntu 24.04.5 AMD64 results
+
+The following tests ran on 6 December 2026 using the compatibility archive
+based on `40eba08`. The tests used temporary processes or network namespaces.
+They establish protocol behavior on this host. The new systemd service
+templates and public listeners for these protocols require deployment tests.
+
+| Protocol | Transport or scope | Successful traffic | Invalid credential or peer | Recovery evidence |
+| --- | --- | --- | --- | --- |
+| VLESS and Trojan | Direct TLS on loopback, Xray 26.11.9 | Both fetched an HTTPS test page with valid credentials | Both rejected invalid credentials | Reboot untested |
+| Shadowsocks | TCP and UDP on loopback | Echo payload returned on both transports | No echo response with the wrong password | Reboot untested |
+| WireGuard | UDP between isolated namespaces | Handshake recorded and tunnel ping passed | Traffic stopped after the server removed the peer | Traffic recovered after a client interface restart |
+| OpenVPN | TCP and UDP between isolated namespaces, TUN mode | Both tunnels established and carried ping | Both server logs reported the revoked client certificate | Reboot untested |
+| OpenSSH | Public-key forwarding on an isolated loopback listener | Approved HTTP forwarding passed | Shell and unapproved forwarding were denied | Managed issuance, expiry and revocation still require on-host testing |
+
+The OpenVPN test substituted temporary PKI paths in the older renderer's
+output and disabled DCO. It did not test Internet forwarding, NAT, or
+production service startup. WireGuard likewise tested peer-to-peer tunnel
+traffic. The package releases for the latter three protocols were not printed
+by the live test commands.

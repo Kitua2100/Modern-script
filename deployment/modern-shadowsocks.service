@@ -1,0 +1,19 @@
+[Unit]
+Description=Modern-script Shadowsocks TCP and UDP service
+After=network.target
+
+[Service]
+User=modern-shadowsocks
+Group=modern-shadowsocks
+ExecStart=/usr/bin/ss-server -c /etc/modern-shadowsocks/config.json -u
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -120,3 +120,7 @@ The output contains `config.json`, the HTTP ACME site `nginx-http.conf`, and
 the HTTPS WebSocket site `nginx.conf`. Follow the acceptance guide in that
 order and run `sudo bash genz.sh --check-protocol xray-ws vpn.example.com`
 after obtaining the certificate.
+
+For the direct TLS, OpenVPN, WireGuard and Shadowsocks service paths, see the
+[protocol deployment guide](deployment/PROTOCOL-DEPLOYMENT.md). Consult the
+[acceptance matrix](deployment/ORACLE-TEST.md#live-results) for verified live results.

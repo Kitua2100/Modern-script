@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Render an OpenVPN server configuration to stdout."""
 import argparse
+from ipaddress import ip_address
 import re
 import sys
 from pathlib import Path
@@ -11,6 +12,9 @@ from lib.vpn_transport import openvpn_plan
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--listen", help="Optional local listener IP address")
+    parser.add_argument("--pki-dir", default="/etc/openvpn/server/modern-script",
+                        help="Absolute directory containing the server PKI files")
     parser.add_argument("--network", required=True)
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--transport", choices=("tcp", "udp"), required=True)
@@ -28,7 +32,19 @@ def main():
     except ValueError as exc:
         parser.error(str(exc))
 
-    pki = "/etc/openvpn/server/modern-script"
+    pki = args.pki_dir.rstrip("/")
+    if not re.fullmatch(r"/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*", pki):
+        parser.error("Use an absolute PKI directory with plain path components")
+    if any(part in (".", "..") for part in pki.split("/")):
+        parser.error("Use a normalized PKI directory")
+    if args.listen is not None:
+        try:
+            address = ip_address(args.listen)
+        except ValueError:
+            parser.error("Use a local IPv4 or IPv6 listener address")
+        if address.is_unspecified or address.is_multicast or "%" in args.listen:
+            parser.error("Use a specific unicast listener address")
+        print(f"local {address}")
     for directive, value in plan.items():
         if directive != "requires_pki":
             print(f"{directive} {value}")
