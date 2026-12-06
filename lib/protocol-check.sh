@@ -49,6 +49,27 @@ require_vmess_systemd() {
     fi
 }
 
+check_web_certificate() {
+    local certificate="$1" key="${1%/*}/privkey.pem" expiry
+    if [[ ! -r "$certificate" || ! -r "$key" ]]; then
+        printf 'Certificate or key is missing or unreadable under %s. Run the HTTP bootstrap first.\n' "${certificate%/*}" >&2
+        return 1
+    fi
+    if ! command -v openssl >/dev/null; then
+        printf '%s\n' 'Install openssl to check certificate expiry.' >&2
+        return 1
+    fi
+    if ! expiry="$(LC_ALL=C openssl x509 -in "$certificate" -noout -enddate)"; then
+        printf 'Could not read certificate expiry from %s.\n' "$certificate" >&2
+        return 1
+    fi
+    printf 'Certificate expires: %s\n' "${expiry#notAfter=}"
+    if ! openssl x509 -in "$certificate" -noout -checkend 0 >/dev/null; then
+        printf '%s\n' 'The certificate has expired or could not be checked.' >&2
+        return 1
+    fi
+}
+
 protocol_check() {
     local protocol="${1:-}" domain="${2:-}" status=0 package candidate socket version path
     local -a packages=() sockets=()
@@ -128,10 +149,7 @@ try:
 except ValueError as exc:
     sys.exit(str(exc))
 ' "$domain")" || return 1
-        if [[ ! -r "$path" || ! -r "${path%/*}/privkey.pem" ]]; then
-            printf 'Certificate or key is missing or unreadable under %s. Run the HTTP bootstrap first.\n' "${path%/*}" >&2
-            status=1
-        fi
+        check_web_certificate "$path" || status=1
     elif [[ "$protocol" == xray-ws ]]; then
         printf '%s\n' 'Supply the domain to check the expected certificate and key paths.'
     fi

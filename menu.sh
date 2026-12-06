@@ -13,15 +13,20 @@ dashboard() {
     printf 'Hostname: %s\n' "$(hostname)"
     printf 'Kernel: %s\n' "$(uname -r)"
     printf 'CPU cores: %s\n' "$(getconf _NPROCESSORS_ONLN)"
+    printf 'Server UTC: %s\n' "$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
     uptime
     free -h
     df -h /
 }
 service_status() {
-    local unit state
-    for unit in ssh dropbear xray nginx haproxy openvpn wg-quick@wg0; do
-        state="$(systemctl is-active "$unit.service" 2>/dev/null || true)"
-        printf '%-22s %s\n' "$unit" "${state:-unknown}"
+    local unit unit_name state
+    for unit in ssh dropbear xray modern-xray-ws modern-vmess modern-vmess-sync nginx haproxy openvpn wg-quick@wg0 certbot.timer; do
+        unit_name="$unit"
+        if [[ "$unit" != *.timer ]]; then
+            unit_name="$unit.service"
+        fi
+        state="$(systemctl is-active "$unit_name" 2>/dev/null || true)"
+        printf '%-24s %s\n' "$unit" "${state:-unknown}"
     done
 }
 case "${1:-}" in

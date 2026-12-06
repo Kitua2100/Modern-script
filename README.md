@@ -24,7 +24,7 @@ Pre-alpha. No production installer or VPN services are ready yet.
 
 ## Initial audit
 
-Legacy installer removes firewall packages, performs unconditional distribution upgrades, grants excessive TLS key permissions and executes remote installer code. These patterns will not be carried forward. Legacy menu archive must be inspected separately to verify all displayed names.
+Legacy installer removes firewall packages, performs unconditional distribution upgrades, grants excessive TLS key permissions and executes remote installer code. These patterns will not be carried forward. See the [legacy compatibility comparison](deployment/LEGACY-COMPARISON.md) for the Oracle Ubuntu 24.04 audit.
 
 
 ## Development preview
