@@ -4,7 +4,7 @@ install_plan() {
     printf '%s\n' 'Base dependencies: python3 ca-certificates' 'Package index refresh: apt-get update' 'No VPN services or firewall changes are requested.'
 }
 install_base() {
-    detect_platform || return 1
+    require_install_platform || return 1
     [[ "$EUID" -eq 0 ]] || { printf '%s\n' 'Run with sudo for installation.' >&2; return 1; }
     install_plan
     local answer

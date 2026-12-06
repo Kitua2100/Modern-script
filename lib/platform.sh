@@ -13,7 +13,19 @@ detect_platform() {
         *) printf '%s\n' 'Unsupported architecture.' >&2; return 1 ;;
     esac
     printf 'OS: %s %s\nArchitecture: %s\n' "$ID" "$VERSION_ID" "$(uname -m)"
-    if [[ "$ID:$VERSION_ID" == ubuntu:20.04 || "$ID:$VERSION_ID" == debian:11 ]]; then
-        printf '%s\n' 'Warning: verify current security maintenance before deployment.'
+    if [[ "$ID:$VERSION_ID" == ubuntu:20.04 ]]; then
+        printf '%s\n' 'Warning: Ubuntu 20.04 standard maintenance ended in May 2025. Verify applicable Ubuntu Pro / ESM coverage before deployment.'
+    elif [[ "$ID:$VERSION_ID" == debian:11 ]]; then
+        printf '%s\n' 'Warning: Debian 11 is diagnostics-only. Debian LTS ended on 31 August 2026.'
+    fi
+}
+
+require_install_platform() {
+    detect_platform || return 1
+    local ID="" VERSION_ID=""
+    . /etc/os-release
+    if [[ "$ID:$VERSION_ID" == debian:11 ]]; then
+        printf '%s\n' 'Installation is blocked on Debian 11. Use Debian 12 or 13.' >&2
+        return 1
     fi
 }

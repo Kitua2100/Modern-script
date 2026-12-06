@@ -35,22 +35,38 @@ to root-owned with that group and mode 0750. Install the unit in
 `/etc/systemd/system/`. The unit uses an explicit service identity, so it
 has no dependency on systemd's `LoadCredential` directive.
 
-The Nginx candidate owns the test hostname on ports 80 and 443. Review
-existing server blocks, enable this site only on the test host, and run
-`sudo nginx -t` before reloading Nginx. Start the Xray unit after
-`systemctl daemon-reload`. Xray listens only on loopback, so expose HTTPS
-through Nginx and leave the Xray ports closed to external clients.
+The renderer writes separate Nginx files for the test hostname. Review existing
+virtual hosts first. If the hostname already has a site, merge the ACME and
+WebSocket locations into its existing server blocks.
+
+1. Point the hostname at the reachable test address. Check the A record and any
+   AAAA record you publish. Install `nginx-http.conf` first, create the webroot
+   `/var/www/modern-vmess-acme`, and run `sudo nginx -t` before reloading.
+   Verify the challenge path from outside the VPS. HTTP-01 needs external TCP 80.
+2. Obtain the certificate with your ACME client using that webroot, or bring
+   an existing certificate and set its actual paths in `nginx.conf`.
+   For the generated Let's Encrypt paths, run
+   `sudo bash genz.sh --check-protocol xray-ws vpn.example.com` before
+   enabling the HTTPS site. If using custom paths, run the check without
+   the hostname and verify both custom files through `sudo nginx -t`.
+3. Install the dedicated-account Xray unit and run
+   `sudo systemd-analyze verify deployment/modern-xray-ws.service`.
+   After `systemctl daemon-reload`, start it and verify the loopback listeners.
+   Enable the HTTPS site in `nginx.conf`, run `sudo nginx -t`, then reload.
+   Keep the HTTP bootstrap configuration for webroot renewal. Expose external
+   WebSocket clients via TCP 443 and keep the Xray backend ports private.
 
 | Protocol | Client WebSocket path | Internal port |
 | --- | --- | --- |
-| VMess | `/vmess` | 10086 |
+| VMess | `/vmess` | 10089 |
 | VLESS | `/vless` | 10087 |
 | Trojan | `/trojan-ws` | 10088 |
 
 Use TLS verification and the test hostname in the client. Leave VLESS flow
-unset. Run this instance separately from the VMess sync service, which
-also uses port 10086. The bundle reads static credentials from the generated
-configuration.
+unset. The standalone VMess template uses port 10086. First validate the
+bundle on its own. When replacing an older bundle, update the Xray configuration
+and Nginx upstream together because the bundle previously used 10086. The
+bundle reads static credentials from the generated configuration.
 
 ## Shadowsocks
 
@@ -79,3 +95,39 @@ services, remove their Oracle ingress rules and remove test credentials
 from the devices when finished. Repeat on each target OS before making
 any compatibility claim. Automated premium-account enforcement, quotas,
 and production deployment remain separate release gates.
+
+## Live results
+
+Record one row per protocol and image. Start with the dedicated-account Xray
+WebSocket unit and VMess, VLESS and Trojan clients for each Oracle image.
+Expand to the other providers once the Oracle baseline passes. Use the same
+Ubuntu baseline for the other providers.
+
+| Provider | OS | Architecture | Live status |
+| --- | --- | --- | --- |
+| Oracle OCI | Ubuntu 24.04.5 LTS | AMD64 | Xray WebSocket backend verified. Public TLS and other protocols pending. |
+| Oracle OCI | Ubuntu 24.04 | ARM64 | Pending |
+| Oracle OCI | Debian 13 | AMD64 | Pending |
+| Oracle OCI | Debian 13 | ARM64 | Pending |
+| Akamai Cloud / Linode | Ubuntu 24.04 | AMD64 | Pending |
+| AWS EC2 | Ubuntu 24.04 | AMD64 | Pending |
+| Vultr | Ubuntu 24.04 | AMD64 | Pending |
+
+| Test date | Commit | Provider and image | Architecture | Protocol and transport | Daemon version | Authenticated traffic | Invalid or revoked credential | Reconnect after reboot |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-06 | `40eba08` + compatibility patch | Oracle OCI, Ubuntu 24.04.5 LTS | AMD64 | VMess over loopback WebSocket | Xray 26.11.9 | Passed | Invalid credential blocked | Passed |
+| 2026-12-06 | `40eba08` + compatibility patch | Oracle OCI, Ubuntu 24.04.5 LTS | AMD64 | VLESS over loopback WebSocket | Xray 26.11.9 | Passed | Invalid credential blocked | Passed |
+| 2026-12-06 | `40eba08` + compatibility patch | Oracle OCI, Ubuntu 24.04.5 LTS | AMD64 | Trojan over loopback WebSocket | Xray 26.11.9 | Passed | Invalid credential blocked | Passed |
+
+The test image reported systemd 255 and kernel `7.0.0-1013-oracle`. All 46
+repository tests passed on the VM. Xray accepted its configuration, reopened
+its three loopback listeners on service restart and boot, and returned a
+WebSocket upgrade for each route after the service restart. The authentication
+test used a controlled loopback client to fetch `https://example.com/` through
+Xray before and after reboot. The negative test used deliberately invalid
+credentials. Public DNS, certificate issuance, external TLS through Nginx,
+and account-panel provisioning were outside this run.
+
+For authentication testing, use a reachable public destination you are
+authorized to test. Xray's default server-side freedom policy can block a
+loopback destination even when a client credential is valid.

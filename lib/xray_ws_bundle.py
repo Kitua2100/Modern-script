@@ -5,13 +5,13 @@ from lib.vpn_transport import tls_plan, websocket_settings
 from lib.xray_config import candidate_inbound
 
 ROUTES = (
-    ("vmess", "/vmess", 10086),
+    ("vmess", "/vmess", 10089),
     ("vless", "/vless", 10087),
     ("trojan", "/trojan-ws", 10088),
 )
 
 
-def build_ws_bundle(domain, credentials):
+def build_ws_bundle(domain, credentials, *, split_nginx=False):
     tls = tls_plan(domain)
     inbounds = []
     locations = []
@@ -46,4 +46,8 @@ def build_ws_bundle(domain, credentials):
     location / {{ return 404; }}
 }}
 """
-    return xray_document(inbounds), acme_bootstrap(tls["domain"]) + site
+    config = xray_document(inbounds)
+    bootstrap = acme_bootstrap(tls["domain"])
+    if split_nginx:
+        return config, bootstrap, site
+    return config, bootstrap + site

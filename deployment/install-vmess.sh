@@ -2,8 +2,11 @@
 set -euo pipefail
 BASE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$BASE/lib/platform.sh"
-detect_platform
+source "$BASE/lib/protocol-check.sh"
+require_install_platform
 [[ "$EUID" == 0 ]] || { echo "Run as administrator"; exit 1; }
+version="$(protocol_systemd_version)"
+require_vmess_systemd "$version"
 [[ -x /usr/local/bin/xray ]] || { echo "Install a verified Xray release at /usr/local/bin/xray first."; exit 1; }
 /usr/local/bin/xray version
 echo "Packages: nginx certbot python3 ca-certificates"
