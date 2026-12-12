@@ -17,6 +17,7 @@ import (
 
 func LoadOrCreateKey(path string) ([]byte,error) {
 	if err:=os.MkdirAll(filepath.Dir(path),0700);err!=nil{return nil,err}
+	if info,err:=os.Lstat(path);err==nil&&info.Mode()&os.ModeSymlink!=0{return nil,fmt.Errorf("MFA key must not be a symlink")}
 	if b,err:=os.ReadFile(path);err==nil {
 		info,e:=os.Stat(path);if e!=nil{return nil,e};if info.Mode().Perm()&0077!=0{return nil,fmt.Errorf("MFA key permissions must be 0600")}
 		if len(b)!=32{return nil,fmt.Errorf("MFA key must contain 32 bytes")};return b,nil
