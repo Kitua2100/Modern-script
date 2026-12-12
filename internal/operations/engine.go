@@ -14,7 +14,14 @@ import (
 )
 
 type Request struct { Type, Path string; Content []byte }
-type Plan struct { Type, Path string; Exists bool; CurrentSHA256, ProposedSHA256 string; Bytes int }
+type Plan struct {
+	Type string `json:"type"`
+	Path string `json:"path"`
+	Exists bool `json:"exists"`
+	CurrentSHA256 string `json:"current_sha256"`
+	ProposedSHA256 string `json:"proposed_sha256"`
+	Bytes int `json:"bytes"`
+}
 type Engine struct { Store *store.Store; Root string }
 
 func (e *Engine) cleanPath(path string) (string,error) {
