@@ -22,7 +22,7 @@ func TestPlanApplyRollback(t *testing.T){
 	eng,actor:=testEngine(t)
 	r:=Request{Type:"managed-file.replace",Path:"cfg/test.conf",Content:[]byte("new")}
 	p,err:=eng.Plan(context.Background(),r);if err!=nil||p.Exists{t.Fatalf("plan=%+v err=%v",p,err)}
-	r.ExpectedPath=p.Path;r.ExpectedPath=p.Path;r.ExpectedCurrentSHA256=p.CurrentSHA256;r.ExpectedProposedSHA256=p.ProposedSHA256
+	r.ExpectedPath=p.Path;r.ExpectedCurrentSHA256=p.CurrentSHA256;r.ExpectedProposedSHA256=p.ProposedSHA256
 	if _,err=eng.Apply(context.Background(),actor,r,false);err==nil{t.Fatal("missing confirmation accepted")}
 	id,err:=eng.Apply(context.Background(),actor,r,true);if err!=nil{t.Fatal(err)}
 	target:=filepath.Join(eng.Root,"cfg/test.conf")
