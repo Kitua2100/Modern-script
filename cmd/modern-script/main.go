@@ -80,6 +80,7 @@ func run(args []string) error {
 			fmt.Printf("Operation: %s\nTarget: %s\nExists: %t\nCurrent SHA-256: %s\nProposed SHA-256: %s\nBytes: %d\n",plan.Type,plan.Path,plan.Exists,plan.CurrentSHA256,plan.ProposedSHA256,plan.Bytes)
 			if args[1]=="plan"{fmt.Println("Dry run only; no files were changed.");return nil}
 			if !*confirm{return fmt.Errorf("no changes made: rerun with --confirm after reviewing the plan")}
+			req.ExpectedPath=plan.Path
 			req.ExpectedCurrentSHA256=plan.CurrentSHA256
 			req.ExpectedProposedSHA256=plan.ProposedSHA256
 			id,err:=engine.Apply(ctx,actor.ID,req,true);if err!=nil{return err};fmt.Println("Applied operation ID:",id);return nil
