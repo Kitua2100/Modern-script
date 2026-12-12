@@ -22,7 +22,7 @@ func TestPlanApplyRollback(t *testing.T){
 	eng,actor:=testEngine(t)
 	r:=Request{Type:"managed-file.replace",Path:"cfg/test.conf",Content:[]byte("new")}
 	p,err:=eng.Plan(context.Background(),r);if err!=nil||p.Exists{t.Fatalf("plan=%+v err=%v",p,err)}
-	r.ExpectedCurrentSHA256=p.CurrentSHA256
+	r.ExpectedCurrentSHA256=p.CurrentSHA256;r.ExpectedProposedSHA256=p.ProposedSHA256
 	if _,err=eng.Apply(context.Background(),actor,r,false);err==nil{t.Fatal("missing confirmation accepted")}
 	id,err:=eng.Apply(context.Background(),actor,r,true);if err!=nil{t.Fatal(err)}
 	target:=filepath.Join(eng.Root,"cfg/test.conf")
@@ -53,4 +53,14 @@ func TestApplyRejectsChangesSinceDryRun(t *testing.T){
 	if err=os.WriteFile(target,[]byte("changed by another process"),0600);err!=nil{t.Fatal(err)}
 	if _,err=eng.Apply(context.Background(),actor,r,true);err==nil{t.Fatal("stale dry-run plan was applied")}
 	b,err:=os.ReadFile(target);if err!=nil||string(b)!="changed by another process"{t.Fatalf("external change overwritten: %q err=%v",b,err)}
+}
+
+func TestApplyRejectsContentChangedAfterPlan(t *testing.T){
+	eng,actor:=testEngine(t)
+	r:=Request{Type:"managed-file.replace",Path:"new.conf",Content:[]byte("reviewed content")}
+	p,err:=eng.Plan(context.Background(),r);if err!=nil{t.Fatal(err)}
+	r.ExpectedCurrentSHA256=p.CurrentSHA256;r.ExpectedProposedSHA256=p.ProposedSHA256
+	r.Content=[]byte("different content after review")
+	if _,err=eng.Apply(context.Background(),actor,r,true);err==nil{t.Fatal("unreviewed content was applied")}
+	if _,err=os.Stat(filepath.Join(eng.Root,"new.conf"));!os.IsNotExist(err){t.Fatalf("file was created despite stale proposed hash: %v",err)}
 }
