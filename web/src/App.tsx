@@ -22,11 +22,14 @@ export default function App() {
   const [mfaSecret, setMfaSecret] = useState("");
   const [mfaCode, setMfaCode] = useState("");
   const [mfaPassword, setMfaPassword] = useState("");
+  const [mfaDisablePassword, setMfaDisablePassword] = useState("");
+  const [mfaDisableCode, setMfaDisableCode] = useState("");
   const [newAdmin, setNewAdmin] = useState({ username: "", password: "", role: "viewer" });
 
   const refresh = useCallback(async () => {
     const me = await api<Session>("/api/v1/auth/me");
     setSession(me);
+    if (!me.mfa_enabled) { setHost(null); setAdmins([]); setAudit([]); return; }
     const h = await api<Host>("/api/v1/host");
     setHost(h);
     if (me.administrator.role === "administrator") {
@@ -74,6 +77,10 @@ export default function App() {
     try { const result = await post<{ secret: string; otpauth_url: string }>("/api/v1/security/mfa/setup", { password: mfaPassword }); setMfaSecret(result.secret); setNotice("Add this secret to your authenticator app, then enter its current six-digit code."); }
     catch (e) { setError((e as Error).message); }
   }
+  async function disableMFA() {
+    try { await post("/api/v1/security/mfa/disable", { password: mfaDisablePassword, code: mfaDisableCode }); setMfaDisablePassword(""); setMfaDisableCode(""); await refresh(); setNotice("MFA disabled. Management functions are locked until MFA is enabled again."); }
+    catch (e) { setError((e as Error).message); }
+  }
   async function confirmMFA() {
     try { await post("/api/v1/security/mfa/confirm", { code: mfaCode }); setMfaSecret(""); setMfaCode(""); setMfaPassword(""); await refresh(); setNotice("Multi-factor authentication enabled."); }
     catch (e) { setError((e as Error).message); }
@@ -108,7 +115,7 @@ export default function App() {
   return <div className="app-shell">
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark small">MS</span><div><strong>Modern Script</strong><small>CONTROL PLANE</small></div></div>
-      <nav><a href="#overview" className="active">Overview</a><a href="#operations">Operations</a>{isAdmin && <><a href="#security">Security</a><a href="#administrators">Administrators</a><a href="#audit">Audit trail</a></>}</nav>
+      <nav><a href="#overview" className="active">Overview</a><a href="#operations">Operations</a>{isAdmin && session.mfa_enabled && <><a href="#security">Security</a><a href="#administrators">Administrators</a><a href="#audit">Audit trail</a></>}</nav>
       <div className="side-foot"><span className="online-dot" /> Local management API</div>
     </aside>
     <main className="main">
@@ -137,7 +144,7 @@ export default function App() {
       </section>
       <section id="security" className="panel">
         <div className="section-head"><div><p className="eyebrow">ACCOUNT PROTECTION</p><h2>Multi-factor authentication</h2></div><span className={session.mfa_enabled ? "pill good-bg" : "pill warn-bg"}>{session.mfa_enabled ? "Enabled" : "Recommended"}</span></div>
-        {session.mfa_enabled ? <p className="muted">Authenticator verification is required at sign-in. Disablement currently requires the authenticated password and current code through the protected API.</p> :
+        {session.mfa_enabled ? <><p className="muted">Authenticator verification is required at sign-in. Disabling MFA will lock management functions until you enroll again.</p><div className="stack"><label>Current password<input type="password" value={mfaDisablePassword} onChange={e => setMfaDisablePassword(e.target.value)} /></label><label>Current authenticator code<input inputMode="numeric" maxLength={6} value={mfaDisableCode} onChange={e => setMfaDisableCode(e.target.value.replace(/\\D/g, ""))} /></label><button className="danger" onClick={disableMFA}>Disable MFA</button></div></> :
           <><p className="muted">Enable time-based one-time passwords (TOTP) with an authenticator app. Your secret is encrypted at rest on the server.</p>
           <div className="stack"><label>Confirm your password<input type="password" value={mfaPassword} onChange={e => setMfaPassword(e.target.value)} /></label><button className="secondary" onClick={startMFA}>Generate authenticator secret</button>
           {mfaSecret && <><div className="secret-box"><small>Enter this key manually in your authenticator app</small><code>{mfaSecret}</code></div><label>Six-digit code<input inputMode="numeric" maxLength={6} value={mfaCode} onChange={e => setMfaCode(e.target.value.replace(/\D/g, ""))} /></label><button className="primary" onClick={confirmMFA}>Verify and enable MFA</button></>}</div></>}
@@ -145,7 +152,7 @@ export default function App() {
       {isAdmin && <>
         <section id="administrators" className="panel">
           <div className="section-head"><div><p className="eyebrow">ACCESS CONTROL</p><h2>Administrator accounts</h2></div></div>
-          <div className="table-wrap"><table><thead><tr><th>Account</th><th>Role</th><th>MFA</th><th>Status</th></tr></thead><tbody>{admins.map(a => <tr key={a.id}><td>{a.username}</td><td><select value={a.role} onChange={e => changeRole(a.id,e.target.value)} disabled={a.id===session.administrator.id}><option value="administrator">Administrator</option><option value="operator">Operator</option><option value="viewer">Viewer</option></select></td><td>{a.mfa_enabled ? "Enabled" : "Not enabled"}</td><td>{a.disabled ? "Disabled" : "Active"}</td></tr>)}</tbody></table></div>
+          <div className="table-wrap"><table><thead><tr><th>Account</th><th>Role</th><th>MFA</th><th>Status</th></tr></thead><tbody>{admins.map(a => <tr key={a.id}><td>{a.username}</td><td><select value={a.role} onChange={e => changeRole(a.id,e.target.value)} disabled={a.id===session.administrator.id}><option value="administrator">Administrator</option><option value="operator">Operator</option><option value="viewer">Viewer</option></select></td><td>{a.mfa_enabled ? "Enabled" : "Not enabled"}</td><td><button className={a.disabled ? "secondary" : "danger"} disabled={a.id===session.administrator.id} onClick={async () => { try { await api(`/api/v1/admins/${a.id}`, { method: "PATCH", body: JSON.stringify({ disabled: !a.disabled }) }); await refresh(); } catch (e) { setError((e as Error).message); } }}>{a.disabled ? "Enable" : "Disable"}</button></td></tr>)}</tbody></table></div>
           <h3>Create account</h3><form onSubmit={addAdmin} className="admin-form"><label>Username<input value={newAdmin.username} onChange={e => setNewAdmin({...newAdmin,username:e.target.value})} required minLength={3} /></label><label>Initial password<input type="password" value={newAdmin.password} onChange={e => setNewAdmin({...newAdmin,password:e.target.value})} required minLength={14} /></label><label>Role<select value={newAdmin.role} onChange={e => setNewAdmin({...newAdmin,role:e.target.value})}><option value="viewer">Viewer</option><option value="operator">Operator</option><option value="administrator">Administrator</option></select></label><button className="primary">Create administrator</button></form>
         </section>
         <section id="audit" className="panel">
