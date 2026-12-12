@@ -13,7 +13,7 @@ import (
 	"github.com/Kitua2100/Modern-script/internal/store"
 )
 
-type Request struct { Type, Path string; Content []byte; ExpectedCurrentSHA256, ExpectedProposedSHA256 string }
+type Request struct { Type, Path string; Content []byte; ExpectedPath string; ExpectedCurrentSHA256, ExpectedProposedSHA256 string }
 type Plan struct {
 	Type string `json:"type"`
 	Path string `json:"path"`
@@ -60,6 +60,7 @@ func(e *Engine)Plan(_ context.Context,r Request)(Plan,error){
 }
 func(e *Engine)Apply(ctx context.Context,actor int64,r Request,confirmed bool)(string,error){
 	if !confirmed{return "",fmt.Errorf("explicit confirmation is required")}
+	if r.ExpectedPath==""||r.ExpectedPath!=r.Path{return "",fmt.Errorf("the reviewed target path is required and must not change")}
 	if r.ExpectedCurrentSHA256==""||r.ExpectedProposedSHA256==""{return "",fmt.Errorf("the reviewed current and proposed SHA-256 values are required")}
 	p,err:=e.Plan(ctx,r);if err!=nil{return "",err}
 	if p.CurrentSHA256!=r.ExpectedCurrentSHA256||p.ProposedSHA256!=r.ExpectedProposedSHA256{return "",fmt.Errorf("target or proposed content changed since the dry-run plan; create and review a new plan")}
