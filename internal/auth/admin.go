@@ -2,10 +2,9 @@ package auth
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"fmt"
+		"fmt"
 	"strings"
+	"time"
 )
 
 type AdminRecord struct { ID int64 `json:"id"`; Username string `json:"username"`; Role string `json:"role"`; Disabled bool `json:"disabled"`; MFAEnabled bool `json:"mfa_enabled"` }
@@ -18,5 +17,3 @@ func(s *Service)ConfirmMFA(ctx context.Context,id int64,code string,key []byte)e
 func(s *Service)VerifyMFA(ctx context.Context,id int64,code string,key []byte)bool{var enc []byte;if s.Store.DB.QueryRowContext(ctx,"SELECT mfa_secret FROM administrators WHERE id=? AND mfa_enabled=1",id).Scan(&enc)!=nil{return false};secret,err:=decryptSecret(key,enc);return err==nil&&verifyTOTP(string(secret),code,nowUTC())}
 func(s *Service)DisableMFA(ctx context.Context,id int64,password string,code string,key []byte)error{var hash string;if err:=s.Store.DB.QueryRowContext(ctx,"SELECT password_hash FROM administrators WHERE id=?",id).Scan(&hash);err!=nil{return err};if !VerifyPassword(hash,password)||!s.VerifyMFA(ctx,id,code,key){return ErrInvalidCredentials};_,err:=s.Store.DB.ExecContext(ctx,"UPDATE administrators SET mfa_enabled=0,mfa_secret=NULL,mfa_pending_secret=NULL WHERE id=?",id);return err}
 func nowUTC()time.Time{return time.Now().UTC()}
-var _ = sha256.Sum256
-var _ = hex.EncodeToString
