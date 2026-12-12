@@ -53,3 +53,24 @@ This resets that administrator's password, clears their MFA enrollment and revok
 The dashboard currently supports host detection and the allow-listed managed-file.replace operation. Set MODERN_SCRIPT_MANAGED_ROOT to an existing dedicated directory that contains only files Modern Script is allowed to manage. Do not point it at /, /etc, a home directory, or a directory containing administrator-managed system files. The operation engine does not execute shell commands.
 
 This remains a pre-release control plane. Review the security model and test restore/recovery procedures before using it on a production VPS.
+
+## Manual installation outline (review before using on a host)
+
+This is a deployment template, not an automated installer. First build the Go API binary and dashboard assets in a disposable Ubuntu/Debian build environment. Copy the binary to /opt/modern-script/bin/modern-script-api and the contents of web/dist to /opt/modern-script/web/dist. Create a dedicated unprivileged service account and install the sample systemd unit:
+
+```sh
+sudo useradd --system --home-dir /var/lib/modern-script --shell /usr/sbin/nologin modern-script
+sudo install -d -o modern-script -g modern-script -m 0700 /var/lib/modern-script
+sudo install -d -o root -g root -m 0755 /opt/modern-script/bin /opt/modern-script/web/dist
+sudo install -m 0644 deployment/modern-script-api.service /etc/systemd/system/modern-script-api.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now modern-script-api
+```
+
+Bootstrap the first administrator as the service account so the CLI uses the same database and MFA key as the API:
+
+```sh
+sudo -u modern-script env MODERN_SCRIPT_DB=/var/lib/modern-script/modern-script.db /opt/modern-script/bin/modern-script admin bootstrap
+```
+
+Configure DNS and valid TLS certificates, review deployment/nginx-modern-script.conf, then enable the Nginx site. Do not open port 8788 publicly. Confirm the API is listening only on 127.0.0.1 and verify the HTTPS dashboard before granting any administrator accounts. These steps do not grant the API root privileges; the managed-file operation remains confined to /var/lib/modern-script/managed.
