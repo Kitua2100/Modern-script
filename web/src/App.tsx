@@ -58,7 +58,7 @@ export default function App() {
   }
   async function createPlan(event: FormEvent) {
     event.preventDefault(); setError(""); setNotice(""); setPlan(null);
-    try { setPlan(await post("/api/v1/operations/plan", { path, content })); }
+    try { setPlan(await post<Plan>("/api/v1/operations/plan", { path, content })); }
     catch (e) { setError((e as Error).message); }
   }
   async function applyPlan() {
