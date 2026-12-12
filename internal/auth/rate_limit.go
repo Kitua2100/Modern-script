@@ -1,0 +1,27 @@
+package auth
+
+import (
+	"net"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+)
+
+type loginWindow struct { started time.Time; count int; blockedUntil time.Time }
+type LoginLimiter struct { mu sync.Mutex; entries map[string]loginWindow; limit int; window,block time.Duration }
+func NewLoginLimiter()*LoginLimiter{return &LoginLimiter{entries:make(map[string]loginWindow),limit:8,window:5*time.Minute,block:10*time.Minute}}
+func(l *LoginLimiter)Allow(r *http.Request)bool{
+	host,_,err:=net.SplitHostPort(r.RemoteAddr);if err!=nil{host=r.RemoteAddr}
+	key:=strings.ToLower(host)
+	now:=time.Now()
+	l.mu.Lock();defer l.mu.Unlock()
+	if len(l.entries)>10000{for k,v:=range l.entries{if now.Sub(v.started)>2*l.window&&now.After(v.blockedUntil){delete(l.entries,k)}}}
+	v:=l.entries[key]
+	if now.Before(v.blockedUntil){return false}
+	if v.started.IsZero()||now.Sub(v.started)>l.window{v=loginWindow{started:now}}
+	v.count++;if v.count>l.limit{v.blockedUntil=now.Add(l.block)}
+	l.entries[key]=v
+	return v.count<=l.limit
+}
+func(l *LoginLimiter)Success(r *http.Request){host,_,err:=net.SplitHostPort(r.RemoteAddr);if err!=nil{host=r.RemoteAddr};l.mu.Lock();delete(l.entries,strings.ToLower(host));l.mu.Unlock()}
