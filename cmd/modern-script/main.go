@@ -1,6 +1,104 @@
 package main
-import("context";"fmt";"os";"path/filepath";"github.com/Kitua2100/Modern-script/internal/auth";"github.com/Kitua2100/Modern-script/internal/platform";"github.com/Kitua2100/Modern-script/internal/store";"golang.org/x/term")
-func main(){if e:=run(os.Args[1:]);e!=nil{fmt.Fprintln(os.Stderr,"error:",e);os.Exit(1)}}
-func run(args []string)error{if len(args)==0{return usage()};switch args[0]{case "version":fmt.Println("Modern Script pre-alpha");return nil;case "host":h,e:=platform.Detect();if e!=nil{return e};fmt.Printf("OS: %s\nVersion: %s\nArchitecture: %s\nSupported: %t\n",h.PrettyName,h.VersionID,h.Architecture,h.Supported);return nil;case "db":if len(args)<2||args[1]!="migrate"{return usage()};db,e:=openStore();if e!=nil{return e};defer db.Close();fmt.Println("Database migrations are current.");return nil;case "admin":if len(args)<2||args[1]!="bootstrap"{return usage()};db,e:=openStore();if e!=nil{return e};defer db.Close();fmt.Print("Administrator username: ");var u string;if _,e=fmt.Scanln(&u);e!=nil{return e};fmt.Print("Password (input hidden): ");pw,e:=term.ReadPassword(int(os.Stdin.Fd()));fmt.Println();if e!=nil{return e};a,e:=(&auth.Service{Store:db}).CreateFirstAdministrator(context.Background(),u,string(pw));if e!=nil{return e};fmt.Printf("Created administrator %q (role: %s).\n",a.Username,a.Role);return nil;default:return usage()}}
-func openStore()(*store.Store,error){p:=os.Getenv("MODERN_SCRIPT_DB");if p==""{h,e:=os.UserHomeDir();if e!=nil{return nil,e};p=filepath.Join(h,".local","share","modern-script","modern-script.db")};return store.Open(p)}
-func usage()error{fmt.Fprintln(os.Stderr,"Modern Script CLI\nUsage: modern-script version | host | db migrate | admin bootstrap\nSet MODERN_SCRIPT_DB to override the default database. Bootstrap is local, one-time and requires a 14+ character password.");return fmt.Errorf("invalid command")}
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/Kitua2100/Modern-script/internal/auth"
+	"github.com/Kitua2100/Modern-script/internal/operations"
+	"github.com/Kitua2100/Modern-script/internal/platform"
+	"github.com/Kitua2100/Modern-script/internal/store"
+	"golang.org/x/term"
+)
+
+func main() { if err := run(os.Args[1:]); err != nil { fmt.Fprintln(os.Stderr, "error:", err); os.Exit(1) } }
+
+func run(args []string) error {
+	if len(args)==0 { return usage() }
+	ctx:=context.Background()
+	switch args[0] {
+	case "version":
+		fmt.Println("Modern Script pre-alpha"); return nil
+	case "host":
+		h,err:=platform.Detect(); if err!=nil{return err}
+		fmt.Printf("OS: %s\nVersion: %s\nArchitecture: %s\nSupported: %t\n",h.PrettyName,h.VersionID,h.Architecture,h.Supported); return nil
+	case "db":
+		if len(args)<2||args[1]!="migrate"{return usage()}
+		db,err:=openStore();if err!=nil{return err};defer db.Close()
+		fmt.Println("Database migrations are current.");return nil
+	case "admin":
+		if len(args)<2{return usage()}
+		db,err:=openStore();if err!=nil{return err};defer db.Close()
+		svc:=&auth.Service{Store:db}
+		switch args[1] {
+		case "bootstrap":
+			fmt.Print("Administrator username: ");var username string
+			if _,err=fmt.Scanln(&username);err!=nil{return err}
+			fmt.Print("Password (input hidden): ");password,readErr:=term.ReadPassword(int(os.Stdin.Fd()));fmt.Println();if readErr!=nil{return readErr}
+			a,err:=svc.CreateFirstAdministrator(ctx,username,string(password));if err!=nil{return err}
+			fmt.Printf("Created administrator %q (role: %s).\n",a.Username,a.Role);return nil
+		case "login":
+			fmt.Print("Username: ");var username string
+			if _,err=fmt.Scanln(&username);err!=nil{return err}
+			fmt.Print("Password (input hidden): ");password,readErr:=term.ReadPassword(int(os.Stdin.Fd()));fmt.Println();if readErr!=nil{return readErr}
+			a,session,err:=svc.Authenticate(ctx,username,string(password));if err!=nil{return err}
+			fmt.Printf("Authenticated as %s (%s). Session expires %s UTC.\n",a.Username,a.Role,session.ExpiresAt.Format("2006-01-02 15:04:05"))
+			fmt.Println("Set MODERN_SCRIPT_TOKEN to this session token for subsequent CLI commands:")
+			fmt.Println(session.Token);return nil
+		default:return usage()
+		}
+	case "operation":
+		if len(args)<2{return usage()}
+		db,err:=openStore();if err!=nil{return err};defer db.Close()
+		svc:=&auth.Service{Store:db}
+		actor,err:=svc.AuthenticateSession(ctx,os.Getenv("MODERN_SCRIPT_TOKEN"));if err!=nil{return fmt.Errorf("login first with 'admin login' and set MODERN_SCRIPT_TOKEN: %w",err)}
+		root:=os.Getenv("MODERN_SCRIPT_MANAGED_ROOT");if root==""{return fmt.Errorf("MODERN_SCRIPT_MANAGED_ROOT must point to a dedicated, non-system managed directory")}
+		engine:=operations.Engine{Store:db,Root:root}
+		switch args[1] {
+		case "plan","apply":
+			fs:=flag.NewFlagSet("operation "+args[1],flag.ContinueOnError)
+			path:=fs.String("path","","relative target path under managed root")
+			contentFile:=fs.String("content-file","","file containing replacement content")
+			confirm:=fs.Bool("confirm",false,"confirm this exact planned operation")
+			if err=fs.Parse(args[2:]);err!=nil{return err}
+			if *path==""||*contentFile==""{return fmt.Errorf("--path and --content-file are required")}
+			permission:="operation.plan";if args[1]=="apply"{permission="operation.apply"}
+			if err=svc.Authorize(actor,permission);err!=nil{return err}
+			body,err:=os.ReadFile(*contentFile);if err!=nil{return err}
+			req:=operations.Request{Type:"managed-file.replace",Path:*path,Content:body}
+			plan,err:=engine.Plan(ctx,req);if err!=nil{return err}
+			fmt.Printf("Operation: %s\nTarget: %s\nExists: %t\nCurrent SHA-256: %s\nProposed SHA-256: %s\nBytes: %d\n",plan.Type,plan.Path,plan.Exists,plan.CurrentSHA256,plan.ProposedSHA256,plan.Bytes)
+			if args[1]=="plan"{fmt.Println("Dry run only; no files were changed.");return nil}
+			if !*confirm{return fmt.Errorf("no changes made: rerun with --confirm after reviewing the plan")}
+			id,err:=engine.Apply(ctx,actor.ID,req,true);if err!=nil{return err};fmt.Println("Applied operation ID:",id);return nil
+		case "rollback":
+			fs:=flag.NewFlagSet("operation rollback",flag.ContinueOnError);id:=fs.String("id","","operation ID")
+			if err=fs.Parse(args[2:]);err!=nil{return err};if *id==""{return fmt.Errorf("--id is required")}
+			if err=svc.Authorize(actor,"operation.rollback");err!=nil{return err}
+			if err=engine.Rollback(ctx,actor.ID,*id);err!=nil{return err};fmt.Println("Rollback completed.");return nil
+		default:return usage()
+		}
+	default:return usage()
+	}
+}
+
+func openStore()(*store.Store,error){p:=os.Getenv("MODERN_SCRIPT_DB");if p==""{home,err:=os.UserHomeDir();if err!=nil{return nil,err};p=filepath.Join(home,".local","share","modern-script","modern-script.db")};if strings.TrimSpace(p)==""{return nil,fmt.Errorf("database path is empty")};return store.Open(p)}
+func usage()error{fmt.Fprintln(os.Stderr,`Modern Script CLI
+Usage:
+  modern-script version
+  modern-script host
+  modern-script db migrate
+  modern-script admin bootstrap|login
+  modern-script operation plan --path RELATIVE --content-file FILE
+  modern-script operation apply --path RELATIVE --content-file FILE --confirm
+  modern-script operation rollback --id OPERATION_ID
+
+Environment:
+  MODERN_SCRIPT_DB                 SQLite database path
+  MODERN_SCRIPT_TOKEN              opaque session token from 'admin login'
+  MODERN_SCRIPT_MANAGED_ROOT       dedicated directory managed by typed operations
+`);return fmt.Errorf("invalid command")}
