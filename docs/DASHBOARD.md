@@ -26,7 +26,7 @@ npm install
 npm run build
 ```
 
-The production assets are written to web/dist. The example Nginx site in deployment/nginx-modern-script.conf serves those assets and reverse-proxies /api/ to the loopback-only API. Configure a real domain and valid TLS certificate before enabling the site. Keep the API bound to 127.0.0.1:8788; do not expose it directly to the Internet.
+The production assets are written to web/dist. The example unprivileged systemd unit is deployment/modern-script-api.service; install the API binary at /opt/modern-script/bin/modern-script-api and run it as a dedicated modern-script service account. The unit confines writable state to /var/lib/modern-script and drops Linux capabilities. The example Nginx site in deployment/nginx-modern-script.conf serves those assets and reverse-proxies /api/ to the loopback-only API. Configure a real domain and valid TLS certificate before enabling the site. Keep the API bound to 127.0.0.1:8788; do not expose it directly to the Internet.
 
 ## Browser security
 
