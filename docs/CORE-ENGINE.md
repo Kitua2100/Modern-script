@@ -19,7 +19,7 @@ The first administrator is created locally exactly once; there are no default cr
 
 TOTP MFA secrets are encrypted with AES-256-GCM using the local mfa.key. MFA enrollment is required before host inventory, operation, audit or administrator-management routes are usable. Login and MFA verification have per-client throttling. Use HTTPS in deployments and keep the API on loopback behind the same-origin reverse proxy.
 
-Administrator role and account status changes are audited. The last active administrator cannot be demoted or disabled. Disabling an account revokes its sessions. A local-console password reset revokes all sessions and clears MFA enrollment; the account must enroll MFA again before management access is restored.
+Administrator role and account status changes are audited. The last active administrator cannot be demoted or disabled. Disabling an account revokes sessions and invalidates recovery codes. Users can change their own password with current-password and MFA verification, or sign out all sessions. A local-console password reset revokes all sessions and clears MFA enrollment; the account must enroll MFA again before management access is restored.
 
 ## Dashboard
 The React + TypeScript + Vite dashboard lives in web/. See DASHBOARD.md for local development and the Nginx same-origin HTTPS configuration. The UI uses the cookie-authenticated API; it does not hold bearer tokens in localStorage. The dashboard includes host detection, a typed operation dry-run/apply/rollback workflow, MFA enrollment, administrator management and audit events.
@@ -32,7 +32,7 @@ The initial allow-listed operation is managed-file.replace: a relative path unde
 
 ## Remaining release work
 - Add a separately sandboxed, narrowly scoped privileged helper before managing system-owned files or services.
-- Add durable/distributed login throttling for multi-process deployments and recovery-code rotation.
+- Add durable/distributed login throttling for multi-process deployments and session inventory/revocation UI for other devices.
 - Add password change, recovery-code issue/use and session-management screens.
 - Add browser end-to-end tests, dependency scanning and release signing.
 - Test MFA key/database backup restoration and security review in disposable Ubuntu and Debian VMs.
