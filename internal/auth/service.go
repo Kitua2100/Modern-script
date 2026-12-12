@@ -39,10 +39,11 @@ func(s *Service)CreateFirstAdministrator(ctx context.Context,u,p string)(Adminis
 	if err=tx.Commit();err!=nil{return Administrator{},err};return Administrator{ID:id,Username:u,Role:"administrator"},nil
 }
 func(s *Service)Authenticate(ctx context.Context,u,p string)(Administrator,Session,error){return s.AuthenticateWithMFA(ctx,u,p,"")}
-func(s *Service)AuthenticateWithMFA(ctx context.Context,u,p,otp string)(Administrator,Session,error){
+func(s *Service)AuthenticateWithMFA(ctx context.Context,u,p,otp string)(Administrator,Session,error){return s.AuthenticateWithFactors(ctx,u,p,otp,"")}
+func(s *Service)AuthenticateWithFactors(ctx context.Context,u,p,otp,recoveryCode string)(Administrator,Session,error){
 	var a Administrator;var h string;var disabled,mfa int
 	err:=s.Store.DB.QueryRowContext(ctx,"SELECT id,username,role,password_hash,disabled,mfa_enabled FROM administrators WHERE username=? COLLATE NOCASE",strings.TrimSpace(u)).Scan(&a.ID,&a.Username,&a.Role,&h,&disabled,&mfa)
-	if err!=nil||disabled!=0||!VerifyPassword(h,p)||(mfa!=0&&!verifyTOTPForService(s,a.ID,otp)){
+	if err!=nil||disabled!=0||!VerifyPassword(h,p)||(mfa!=0&&!verifyTOTPForService(s,a.ID,otp)&&!s.ConsumeRecoveryCode(ctx,a.ID,recoveryCode)){
 		_,_=s.Store.DB.ExecContext(ctx,"INSERT INTO audit_events(event_type,target,outcome) VALUES('auth.login',?,'denied')",u)
 		return Administrator{},Session{},ErrInvalidCredentials
 	}
