@@ -53,7 +53,6 @@ func(s *Server)routes(){
 	m.Handle("POST /api/v1/security/mfa/setup",s.requireAuth(s.requireCSRF(http.HandlerFunc(s.mfaSetup))))
 	m.Handle("POST /api/v1/security/mfa/confirm",s.requireAuth(s.requireCSRF(http.HandlerFunc(s.mfaConfirm))))
 	m.Handle("POST /api/v1/security/mfa/disable",s.requireAuth(s.requireCSRF(http.HandlerFunc(s.mfaDisable))))
-	m.Handle("POST /api/v1/security/mfa/disable",s.requireAuth(s.requireCSRF(http.HandlerFunc(s.mfaDisable))))
 }
 func(s *Server)securityHeaders(next http.Handler)http.Handler{return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){w.Header().Set("Cache-Control","no-store");w.Header().Set("X-Content-Type-Options","nosniff");w.Header().Set("Referrer-Policy","no-referrer");w.Header().Set("Permissions-Policy","camera=(), microphone=(), geolocation=()");w.Header().Set("Content-Security-Policy","default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");w.Header().Set("X-Frame-Options","DENY");next.ServeHTTP(w,r)})}
 func(s *Server)health(w http.ResponseWriter,_ *http.Request){writeJSON(w,200,map[string]any{"status":"ok","time":time.Now().UTC()})}
