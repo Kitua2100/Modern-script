@@ -1,9 +1,8 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
-	"errors"
-	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -62,12 +61,9 @@ func authenticated(service *auth.Service,next http.Handler)http.Handler {
 		next.ServeHTTP(w,r.WithContext(withAdministrator(r,a)))
 	})
 }
-func withAdministrator(r *http.Request,a auth.Administrator)*http.Request{return r.WithContext(contextWithValue(r,a))}
-func contextWithValue(r *http.Request,a auth.Administrator)*context.Context{ctx:=context.WithValue(r.Context(),administratorKey,a);return &ctx}
+func withAdministrator(r *http.Request,a auth.Administrator)*http.Request{ctx:=context.WithValue(r.Context(),administratorKey,a);return r.WithContext(ctx)}
 func administratorFrom(r *http.Request)auth.Administrator{v,_:=r.Context().Value(administratorKey).(auth.Administrator);return v}
 func meHandler(w http.ResponseWriter,r *http.Request){writeJSON(w,http.StatusOK,authResponse{Administrator:administratorFrom(r)})}
 func logoutHandler(service *auth.Service)http.HandlerFunc{return func(w http.ResponseWriter,r *http.Request){token:=strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"),"Bearer "));if err:=service.RevokeSession(r.Context(),token);err!=nil{writeError(w,http.StatusInternalServerError,"could not revoke session");return};w.WriteHeader(http.StatusNoContent)}}
 func writeJSON(w http.ResponseWriter,status int,value any){w.Header().Set("Content-Type","application/json; charset=utf-8");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(value)}
 func writeError(w http.ResponseWriter,status int,message string){writeJSON(w,status,map[string]string{"error":message})}
-var _ = errors.Is
-var _ = net.ParseIP
