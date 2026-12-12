@@ -64,8 +64,9 @@ func(s *Service)AuthenticateSession(ctx context.Context,token string)(Administra
 func(s *Service)RevokeSession(ctx context.Context,token string)error{
 	sum:=sha256.Sum256([]byte(token));hash:=hex.EncodeToString(sum[:])
 	tx,err:=s.Store.DB.BeginTx(ctx,nil);if err!=nil{return err};defer tx.Rollback()
-	if _,err=tx.ExecContext(ctx,"UPDATE sessions SET revoked_at=CURRENT_TIMESTAMP WHERE token_hash=? AND revoked_at IS NULL",hash);err!=nil{return err}
-	if _,err=tx.ExecContext(ctx,"INSERT INTO audit_events(actor_id,event_type,target,outcome) SELECT administrator_id,'auth.logout','','success' FROM sessions WHERE token_hash=? AND revoked_at IS NOT NULL",hash);err!=nil{return err}
+	res,err:=tx.ExecContext(ctx,"UPDATE sessions SET revoked_at=CURRENT_TIMESTAMP WHERE token_hash=? AND revoked_at IS NULL",hash);if err!=nil{return err}
+	n,err:=res.RowsAffected();if err!=nil{return err};if n==0{return tx.Commit()}
+	if _,err=tx.ExecContext(ctx,"INSERT INTO audit_events(actor_id,event_type,target,outcome) SELECT administrator_id,'auth.logout','','success' FROM sessions WHERE token_hash=?",hash);err!=nil{return err}
 	return tx.Commit()
 }
 func(s *Service)Authorize(a Administrator,permission string)error{if !rolePermissions[a.Role][permission]{return ErrForbidden};return nil}
