@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/base32"
 	"encoding/hex"
 	"fmt"
@@ -29,11 +28,11 @@ func(s *Service)ConsumeRecoveryCode(ctx context.Context,id int64,code string)boo
 	if _,err=tx.ExecContext(ctx,"INSERT INTO audit_events(actor_id,event_type,target,outcome) VALUES(?,'auth.recovery_code_used','','success')",id);err!=nil{return false}
 	return tx.Commit()==nil
 }
-func(s *Service)ChangePassword(ctx context.Context,id int64,currentPassword,newPassword,otp,recoveryCode string)error{
+func(s *Service)ChangePassword(ctx context.Context,id int64,currentPassword,newPassword,otp string)error{
 	var hash string;var mfa int;if err:=s.Store.DB.QueryRowContext(ctx,"SELECT password_hash,mfa_enabled FROM administrators WHERE id=? AND disabled=0",id).Scan(&hash,&mfa);err!=nil{return err}
 	if !VerifyPassword(hash,currentPassword){return ErrInvalidCredentials}
-	if mfa!=0&&!s.VerifyMFA(ctx,id,otp,s.MFAKey)&&!s.ConsumeRecoveryCode(ctx,id,recoveryCode){return ErrInvalidCredentials}
 	newHash,err:=HashPassword(newPassword);if err!=nil{return err}
+	if mfa!=0&&!s.VerifyMFA(ctx,id,otp,s.MFAKey){return ErrInvalidCredentials}
 	tx,err:=s.Store.DB.BeginTx(ctx,nil);if err!=nil{return err};defer tx.Rollback()
 	if _,err=tx.ExecContext(ctx,"UPDATE administrators SET password_hash=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",newHash,id);err!=nil{return err}
 	if _,err=tx.ExecContext(ctx,"UPDATE sessions SET revoked_at=CURRENT_TIMESTAMP WHERE administrator_id=? AND revoked_at IS NULL",id);err!=nil{return err}
@@ -46,4 +45,3 @@ func(s *Service)RevokeAllSessions(ctx context.Context,id int64)error{
 	if _,err=tx.ExecContext(ctx,"INSERT INTO audit_events(actor_id,event_type,target,outcome) VALUES(?,'auth.sessions_revoked','','success')",id);err!=nil{return fmt.Errorf("record session revocation: %w",err)}
 	return tx.Commit()
 }
-var _ sql.Result
