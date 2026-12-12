@@ -35,7 +35,8 @@ The production assets are written to web/dist. The example unprivileged systemd 
 - The API does not enable cross-origin resource sharing.
 - The API requires MFA enrollment before host inventory, operations, audit or administrator management are available. Each account can enroll a TOTP authenticator before proceeding.
 - The UI is not an authorization boundary. Every protected endpoint enforces role permissions server-side.
-- The API has request size limits, security headers and per-client login/MFA throttling.
+- The API has request size limits, security headers and bounded per-client login/MFA throttling.
+- The dashboard supports password rotation, one-time MFA recovery-code generation, and global sign-out. Recovery codes are shown once; store them offline.
 
 ## Recovery and key custody
 
