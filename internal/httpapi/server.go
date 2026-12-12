@@ -2,68 +2,94 @@ package httpapi
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Kitua2100/Modern-script/internal/auth"
+	"github.com/Kitua2100/Modern-script/internal/operations"
+	"github.com/Kitua2100/Modern-script/internal/platform"
 )
 
-type healthResponse struct { Status string `json:"status"`; Time string `json:"time"` }
-type loginRequest struct { Username string `json:"username"`; Password string `json:"password"` }
-type authResponse struct { Administrator auth.Administrator `json:"administrator"`; Token string `json:"token,omitempty"`; ExpiresAt time.Time `json:"expires_at,omitempty"` }
-
-func NewMux() http.Handler { return newMux(nil) }
-func NewMuxWithAuth(service *auth.Service) http.Handler { return newMux(service) }
-func newMux(service *auth.Service) http.Handler {
-	mux:=http.NewServeMux()
-	mux.HandleFunc("GET /healthz",healthHandler)
-	mux.HandleFunc("GET /readyz",healthHandler)
-	if service!=nil {
-		mux.HandleFunc("POST /api/v1/auth/login",loginHandler(service))
-		mux.Handle("GET /api/v1/auth/me",authenticated(service,http.HandlerFunc(meHandler)))
-		mux.Handle("POST /api/v1/auth/logout",authenticated(service,http.HandlerFunc(logoutHandler(service))))
-	}
-	return securityHeaders(mux)
-}
-func securityHeaders(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
-		w.Header().Set("Cache-Control","no-store")
-		w.Header().Set("X-Content-Type-Options","nosniff")
-		w.Header().Set("Referrer-Policy","no-referrer")
-		w.Header().Set("Content-Security-Policy","default-src 'none'; frame-ancestors 'none'")
-		next.ServeHTTP(w,r)
-	})
-}
-func healthHandler(w http.ResponseWriter,_ *http.Request){writeJSON(w,http.StatusOK,healthResponse{Status:"ok",Time:time.Now().UTC().Format(time.RFC3339)})}
-func loginHandler(service *auth.Service) http.HandlerFunc {
-	return func(w http.ResponseWriter,r *http.Request){
-		if r.Header.Get("Content-Type")!="application/json" { writeError(w,http.StatusUnsupportedMediaType,"content type must be application/json");return }
-		r.Body=http.MaxBytesReader(w,r.Body,4096)
-		var input loginRequest
-		dec:=json.NewDecoder(r.Body);dec.DisallowUnknownFields()
-		if err:=dec.Decode(&input);err!=nil { writeError(w,http.StatusBadRequest,"invalid request");return }
-		if strings.TrimSpace(input.Username)==""||input.Password=="" { writeError(w,http.StatusBadRequest,"username and password are required");return }
-		a,s,err:=service.Authenticate(r.Context(),input.Username,input.Password)
-		if err!=nil { writeError(w,http.StatusUnauthorized,"invalid credentials");return }
-		writeJSON(w,http.StatusOK,authResponse{Administrator:a,Token:s.Token,ExpiresAt:s.ExpiresAt})
-	}
-}
+type Config struct { Auth *auth.Service; Operations *operations.Engine; LoginLimiter *auth.LoginLimiter; SecureCookies bool }
+type Server struct { cfg Config; mux *http.ServeMux }
 type contextKey string
 const administratorKey contextKey="modern-script-administrator"
-func authenticated(service *auth.Service,next http.Handler)http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
-		header:=r.Header.Get("Authorization")
-		if !strings.HasPrefix(header,"Bearer ")||len(header)<=7 { writeError(w,http.StatusUnauthorized,"authentication required");return }
-		a,err:=service.AuthenticateSession(r.Context(),strings.TrimSpace(strings.TrimPrefix(header,"Bearer ")))
-		if err!=nil { writeError(w,http.StatusUnauthorized,"authentication required");return }
-		next.ServeHTTP(w,withAdministrator(r,a))
-	})
+const sessionCookie="__Host-modern_script_session"
+const csrfCookie="__Host-modern_script_csrf"
+type loginRequest struct { Username string `json:"username"`; Password string `json:"password"`; OTP string `json:"otp"` }
+type operationRequest struct { Path string `json:"path"`; Content string `json:"content"`; Confirm bool `json:"confirm"` }
+type adminCreateRequest struct { Username string `json:"username"`; Password string `json:"password"`; Role string `json:"role"` }
+type adminUpdateRequest struct { Role string `json:"role"`; Disabled *bool `json:"disabled"` }
+type mfaSetupRequest struct { Password string `json:"password"` }
+type mfaCodeRequest struct { Code string `json:"code"`; Password string `json:"password"` }
+
+func NewMux() http.Handler { return NewServer(Config{}).Handler() }
+func NewMuxWithAuth(service *auth.Service) http.Handler { return NewServer(Config{Auth:service,LoginLimiter:auth.NewLoginLimiter(),SecureCookies:true}).Handler() }
+func NewServer(cfg Config)*Server{if cfg.LoginLimiter==nil{cfg.LoginLimiter=auth.NewLoginLimiter()};s:=&Server{cfg:cfg,mux:http.NewServeMux()};s.routes();return s}
+func(s *Server)Handler()http.Handler{return s.securityHeaders(s.mux)}
+func(s *Server)routes(){
+	m:=s.mux;m.HandleFunc("GET /healthz",s.health);m.HandleFunc("GET /readyz",s.health)
+	if s.cfg.Auth==nil{return}
+	m.HandleFunc("POST /api/v1/auth/login",s.login)
+	m.Handle("GET /api/v1/auth/me",s.requireAuth(http.HandlerFunc(s.me)))
+	m.Handle("POST /api/v1/auth/logout",s.requireAuth(s.requireCSRF(http.HandlerFunc(s.logout))))
+	m.Handle("GET /api/v1/host",s.requirePermission("host.read",http.HandlerFunc(s.host)))
+	m.Handle("POST /api/v1/operations/plan",s.requirePermission("operation.plan",s.requireCSRF(http.HandlerFunc(s.plan))))
+	m.Handle("POST /api/v1/operations/apply",s.requirePermission("operation.apply",s.requireCSRF(http.HandlerFunc(s.apply))))
+	m.Handle("POST /api/v1/operations/{id}/rollback",s.requirePermission("operation.rollback",s.requireCSRF(http.HandlerFunc(s.rollback))))
+	m.Handle("GET /api/v1/audit",s.requirePermission("audit.read",http.HandlerFunc(s.audit)))
+	m.Handle("GET /api/v1/admins",s.requirePermission("admin.manage",http.HandlerFunc(s.admins)))
+	m.Handle("POST /api/v1/admins",s.requirePermission("admin.manage",s.requireCSRF(http.HandlerFunc(s.createAdmin))))
+	m.Handle("PATCH /api/v1/admins/{id}",s.requirePermission("admin.manage",s.requireCSRF(http.HandlerFunc(s.updateAdmin))))
+	m.Handle("POST /api/v1/security/mfa/setup",s.requireAuth(s.requireCSRF(http.HandlerFunc(s.mfaSetup))))
+	m.Handle("POST /api/v1/security/mfa/confirm",s.requireAuth(s.requireCSRF(http.HandlerFunc(s.mfaConfirm))))
+	m.Handle("POST /api/v1/security/mfa/disable",s.requireAuth(s.requireCSRF(http.HandlerFunc(s.mfaDisable))))
 }
-func withAdministrator(r *http.Request,a auth.Administrator)*http.Request{ctx:=context.WithValue(r.Context(),administratorKey,a);return r.WithContext(ctx)}
-func administratorFrom(r *http.Request)auth.Administrator{v,_:=r.Context().Value(administratorKey).(auth.Administrator);return v}
-func meHandler(w http.ResponseWriter,r *http.Request){writeJSON(w,http.StatusOK,authResponse{Administrator:administratorFrom(r)})}
-func logoutHandler(service *auth.Service)http.HandlerFunc{return func(w http.ResponseWriter,r *http.Request){token:=strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"),"Bearer "));if err:=service.RevokeSession(r.Context(),token);err!=nil{writeError(w,http.StatusInternalServerError,"could not revoke session");return};w.WriteHeader(http.StatusNoContent)}}
+func(s *Server)securityHeaders(next http.Handler)http.Handler{return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){w.Header().Set("Cache-Control","no-store");w.Header().Set("X-Content-Type-Options","nosniff");w.Header().Set("Referrer-Policy","no-referrer");w.Header().Set("Permissions-Policy","camera=(), microphone=(), geolocation=()");w.Header().Set("Content-Security-Policy","default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");w.Header().Set("X-Frame-Options","DENY");next.ServeHTTP(w,r)})}
+func(s *Server)health(w http.ResponseWriter,_ *http.Request){writeJSON(w,200,map[string]any{"status":"ok","time":time.Now().UTC()})}
+func(s *Server)login(w http.ResponseWriter,r *http.Request){
+	if !sameOrigin(r){writeError(w,403,"request origin rejected");return}
+	if !s.cfg.LoginLimiter.Allow(r){writeError(w,429,"too many login attempts; try again later");return}
+	var in loginRequest;if err:=decodeJSON(w,r,&in,4096);err!=nil{writeError(w,400,"invalid request");return}
+	if strings.TrimSpace(in.Username)==""||in.Password==""{writeError(w,400,"username and password are required");return}
+	a,sess,err:=s.cfg.Auth.AuthenticateWithMFA(r.Context(),in.Username,in.Password,in.OTP);if err!=nil{writeError(w,401,"invalid credentials or authenticator code");return}
+	s.cfg.LoginLimiter.Success(r)
+	csrf,err:=randomToken(32);if err!=nil{writeError(w,500,"could not create session");return}
+	s.setCookie(w,sessionCookie,sess.Token,true,sess.ExpiresAt);s.setCookie(w,csrfCookie,csrf,false,sess.ExpiresAt)
+	writeJSON(w,200,map[string]any{"administrator":a,"expires_at":sess.ExpiresAt,"csrf_token":csrf})
+}
+func(s *Server)me(w http.ResponseWriter,r *http.Request){a:=administratorFrom(r);var mfa bool;_ = s.cfg.Auth.Store.DB.QueryRowContext(r.Context(),"SELECT mfa_enabled FROM administrators WHERE id=?",a.ID).Scan(&mfa);writeJSON(w,200,map[string]any{"administrator":a,"mfa_enabled":mfa})}
+func(s *Server)logout(w http.ResponseWriter,r *http.Request){c,_:=r.Cookie(s.sessionName());if c!=nil{_ = s.cfg.Auth.RevokeSession(r.Context(),c.Value)};s.clearCookie(w,s.sessionName(),true);s.clearCookie(w,s.csrfName(),false);w.WriteHeader(http.StatusNoContent)}
+func(s *Server)host(w http.ResponseWriter,_ *http.Request){h,err:=platform.Detect();if err!=nil{writeError(w,500,"host detection failed");return};writeJSON(w,200,h)}
+func(s *Server)plan(w http.ResponseWriter,r *http.Request){if s.cfg.Operations==nil{writeError(w,503,"operation engine is not configured");return};var in operationRequest;if err:=decodeJSON(w,r,&in,2*1024*1024);err!=nil{writeError(w,400,"invalid request");return};p,err:=s.cfg.Operations.Plan(r.Context(),operations.Request{Type:"managed-file.replace",Path:in.Path,Content:[]byte(in.Content)});if err!=nil{writeError(w,400,err.Error());return};writeJSON(w,200,p)}
+func(s *Server)apply(w http.ResponseWriter,r *http.Request){if s.cfg.Operations==nil{writeError(w,503,"operation engine is not configured");return};var in operationRequest;if err:=decodeJSON(w,r,&in,2*1024*1024);err!=nil{writeError(w,400,"invalid request");return};if !in.Confirm{writeError(w,400,"explicit confirmation is required");return};a:=administratorFrom(r);id,err:=s.cfg.Operations.Apply(r.Context(),a.ID,operations.Request{Type:"managed-file.replace",Path:in.Path,Content:[]byte(in.Content)},true);if err!=nil{writeError(w,400,err.Error());return};writeJSON(w,201,map[string]string{"operation_id":id,"status":"applied"})}
+func(s *Server)rollback(w http.ResponseWriter,r *http.Request){if s.cfg.Operations==nil{writeError(w,503,"operation engine is not configured");return};a:=administratorFrom(r);if err:=s.cfg.Operations.Rollback(r.Context(),a.ID,r.PathValue("id"));err!=nil{writeError(w,400,err.Error());return};writeJSON(w,200,map[string]string{"status":"rolled_back"})}
+func(s *Server)audit(w http.ResponseWriter,r *http.Request){limit,_:=strconv.Atoi(r.URL.Query().Get("limit"));items,err:=s.cfg.Auth.AuditEvents(r.Context(),limit);if err!=nil{writeError(w,500,"could not load audit log");return};writeJSON(w,200,map[string]any{"events":items})}
+func(s *Server)admins(w http.ResponseWriter,r *http.Request){items,err:=s.cfg.Auth.ListAdministrators(r.Context());if err!=nil{writeError(w,500,"could not load administrators");return};writeJSON(w,200,map[string]any{"administrators":items})}
+func(s *Server)createAdmin(w http.ResponseWriter,r *http.Request){var in adminCreateRequest;if err:=decodeJSON(w,r,&in,8192);err!=nil{writeError(w,400,"invalid request");return};a:=administratorFrom(r);if err:=s.cfg.Auth.CreateAdministrator(r.Context(),a.ID,in.Username,in.Password,in.Role);err!=nil{writeError(w,400,err.Error());return};w.WriteHeader(201)}
+func(s *Server)updateAdmin(w http.ResponseWriter,r *http.Request){id,err:=strconv.ParseInt(r.PathValue("id"),10,64);if err!=nil||id<1{writeError(w,400,"invalid administrator id");return};var in adminUpdateRequest;if err=decodeJSON(w,r,&in,4096);err!=nil{writeError(w,400,"invalid request");return};actor:=administratorFrom(r);if in.Role!=""{if err=s.cfg.Auth.SetAdministratorRole(r.Context(),actor.ID,id,in.Role);err!=nil{writeError(w,400,err.Error());return}};if in.Disabled!=nil{if err=s.cfg.Auth.SetAdministratorDisabled(r.Context(),actor.ID,id,*in.Disabled);err!=nil{writeError(w,400,err.Error());return}};w.WriteHeader(204)}
+func(s *Server)mfaSetup(w http.ResponseWriter,r *http.Request){var in mfaSetupRequest;if err:=decodeJSON(w,r,&in,4096);err!=nil{writeError(w,400,"invalid request");return};a:=administratorFrom(r);secret,uri,err:=s.cfg.Auth.SetupMFA(r.Context(),a.ID,in.Password,s.cfg.Auth.MFAKey);if err!=nil{writeError(w,401,"password verification failed or MFA unavailable");return};writeJSON(w,200,map[string]string{"secret":secret,"otpauth_url":uri})}
+func(s *Server)mfaConfirm(w http.ResponseWriter,r *http.Request){var in mfaCodeRequest;if err:=decodeJSON(w,r,&in,4096);err!=nil{writeError(w,400,"invalid request");return};if len(in.Code)!=6{writeError(w,400,"six-digit authenticator code required");return};if err:=s.cfg.Auth.ConfirmMFA(r.Context(),administratorFrom(r).ID,in.Code,s.cfg.Auth.MFAKey);err!=nil{writeError(w,400,"invalid authenticator code");return};writeJSON(w,200,map[string]string{"status":"mfa_enabled"})}
+func(s *Server)mfaDisable(w http.ResponseWriter,r *http.Request){var in mfaCodeRequest;if err:=decodeJSON(w,r,&in,4096);err!=nil{writeError(w,400,"invalid request");return};if err:=s.cfg.Auth.DisableMFA(r.Context(),administratorFrom(r).ID,in.Password,in.Code,s.cfg.Auth.MFAKey);err!=nil{writeError(w,401,"password or authenticator code rejected");return};writeJSON(w,200,map[string]string{"status":"mfa_disabled"})}
+func(s *Server)requireAuth(next http.Handler)http.Handler{return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){c,err:=r.Cookie(s.sessionName());if err!=nil||c.Value==""{writeError(w,401,"authentication required");return};a,err:=s.cfg.Auth.AuthenticateSession(r.Context(),c.Value);if err!=nil{writeError(w,401,"authentication required");return};next.ServeHTTP(w,r.WithContext(context.WithValue(r.Context(),administratorKey,a)))})}
+func(s *Server)requirePermission(permission string,next http.Handler)http.Handler{return s.requireAuth(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){a:=administratorFrom(r);if err:=s.cfg.Auth.Authorize(a,permission);err!=nil{writeError(w,403,"permission denied");return};next.ServeHTTP(w,r)}))}
+func(s *Server)requireCSRF(next http.Handler)http.Handler{return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){if !sameOrigin(r){writeError(w,403,"request origin rejected");return};c,err:=r.Cookie(s.csrfName());token:=r.Header.Get("X-CSRF-Token");if err!=nil||token==""||c.Value==""||!constantEqual(c.Value,token){writeError(w,403,"CSRF validation failed");return};next.ServeHTTP(w,r)})}
+func sameOrigin(r *http.Request)bool{origin:=r.Header.Get("Origin");if origin==""{return false};return strings.EqualFold(strings.TrimRight(origin,"/"),schemeFor(r)+"://"+r.Host)}
+func schemeFor(r *http.Request)string{if r.TLS!=nil{return "https"};return "http"}
+func constantEqual(a,b string)bool{if len(a)!=len(b){return false};var v byte;for i:=range a{v|=a[i]^b[i]};return v==0}
+func randomToken(n int)(string,error){b:=make([]byte,n);if _,err:=rand.Read(b);err!=nil{return "",err};return base64.RawURLEncoding.EncodeToString(b),nil}
+func(s *Server)sessionName()string{if s.cfg.SecureCookies{return sessionCookie};return "modern_script_session"}
+func(s *Server)csrfName()string{if s.cfg.SecureCookies{return csrfCookie};return "modern_script_csrf"}
+func(s *Server)setCookie(w http.ResponseWriter,name,value string,httpOnly bool,expires time.Time){http.SetCookie(w,&http.Cookie{Name:name,Value:value,Path:"/",Expires:expires,MaxAge:int(time.Until(expires).Seconds()),HttpOnly:httpOnly,Secure:s.cfg.SecureCookies,SameSite:http.SameSiteStrictMode})}
+func(s *Server)clearCookie(w http.ResponseWriter,name string,httpOnly bool){http.SetCookie(w,&http.Cookie{Name:name,Value:"",Path:"/",MaxAge:-1,HttpOnly:httpOnly,Secure:s.cfg.SecureCookies,SameSite:http.SameSiteStrictMode})}
+func administratorFrom(r *http.Request)auth.Administrator{a,_:=r.Context().Value(administratorKey).(auth.Administrator);return a}
+func decodeJSON(w http.ResponseWriter,r *http.Request,dst any,limit int64)error{if !strings.HasPrefix(r.Header.Get("Content-Type"),"application/json"){return errors.New("content type must be application/json")};r.Body=http.MaxBytesReader(w,r.Body,limit);dec:=json.NewDecoder(r.Body);dec.DisallowUnknownFields();if err:=dec.Decode(dst);err!=nil{return err};if dec.Decode(new(any))!=errors.New("EOF"){return fmt.Errorf("request must contain one JSON value")};return nil}
 func writeJSON(w http.ResponseWriter,status int,value any){w.Header().Set("Content-Type","application/json; charset=utf-8");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(value)}
 func writeError(w http.ResponseWriter,status int,message string){writeJSON(w,status,map[string]string{"error":message})}
