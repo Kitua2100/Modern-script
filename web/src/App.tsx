@@ -81,7 +81,7 @@ export default function App() {
   async function applyPlan() {
     if (!plan || !window.confirm(`Apply replacement to ${plan.path}? Review the hashes and confirm.`)) return;
     try {
-      const result = await post<{ operation_id: string; status: string }>("/api/v1/operations/apply", { path, content, confirm: true, expected_current_sha256: plan.current_sha256, expected_proposed_sha256: plan.proposed_sha256 });
+      const result = await post<{ operation_id: string; status: string }>("/api/v1/operations/apply", { path, content, confirm: true, expected_path: plan.path, expected_current_sha256: plan.current_sha256, expected_proposed_sha256: plan.proposed_sha256 });
       setOperationId(result.operation_id); setNotice(`Applied. Operation ID: ${result.operation_id}`); setPlan(null);
     } catch (e) { setError((e as Error).message); }
   }
