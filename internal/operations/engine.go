@@ -75,7 +75,7 @@ func(e *Engine)Rollback(ctx context.Context,actor int64,id string)error{
 	target,err:=e.cleanPath(path);if err!=nil{return err}
 	info,err:=os.Lstat(target);if err!=nil{return err};if !info.Mode().IsRegular(){return fmt.Errorf("rollback refused: target is not a regular file")}
 	current,err:=os.ReadFile(target);if err!=nil{return err};if digest(current)!=after{return fmt.Errorf("rollback refused: target changed after operation")}
-	if exists{err=os.WriteFile(target,before,0600)}else{err=os.Remove(target)};if err!=nil{return err}
+	if exists != 0{err=os.WriteFile(target,before,0600)}else{err=os.Remove(target)};if err!=nil{return err}
 	_,err=e.Store.DB.ExecContext(ctx,"UPDATE operation_runs SET state='rolled_back',rolled_back_at=CURRENT_TIMESTAMP WHERE id=? AND state='applied'",id);if err!=nil{return err}
 	_,_=e.Store.DB.ExecContext(ctx,"INSERT INTO audit_events(actor_id,event_type,target,outcome) VALUES(?,'operation.rollback',?,'success')",actor,path)
 	return nil
