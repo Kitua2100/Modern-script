@@ -115,3 +115,15 @@ for differences between the projects.
 Developer WhatsApp: **+254717640862**.
 
 A license for Modern-script has not been published in this repository.
+
+
+## Modern Script management dashboard (pre-release)
+
+The repository also contains a new Go management API and React dashboard for authenticated host inventory and typed operations. This control plane is separate from the existing Bash/Python protocol deployment tools.
+
+- [Dashboard development and secure deployment](docs/DASHBOARD.md)
+- [Core management engine](docs/CORE-ENGINE.md)
+- [Security model and remaining release gates](docs/SECURITY-MODEL.md)
+- [Example same-origin HTTPS Nginx site](deployment/nginx-modern-script.conf)
+
+The dashboard requires TOTP MFA enrollment before management functions become available. The API binds to 127.0.0.1:8788 by default. Do not expose it directly to the Internet or use this pre-release control plane on production VPS hosts.
