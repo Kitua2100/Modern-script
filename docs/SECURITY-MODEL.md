@@ -17,11 +17,13 @@ Status: mandatory engineering baseline; current implementation is pre-release.
 - Browser session cookies are HttpOnly, Secure and SameSite=Strict; bearer tokens are not exposed to browser JavaScript.
 - CSRF double-submit token plus same-origin Origin validation for state-changing browser routes; no permissive CORS.
 - TOTP MFA secrets encrypted at rest with AES-256-GCM and a separate mode-0600 key file. MFA enrollment gates management endpoints by default.
-- Per-client in-memory login and MFA throttling; reverse-proxy client IP is trusted only when the direct peer is loopback.
+- Bounded per-client in-memory login and MFA throttling; reverse-proxy client IP is trusted only when the direct peer is loopback.
 - Request size limits, strict JSON decoding, security response headers and loopback-only API default.
 - Server-side permission checks on host, operation, audit and administrator endpoints.
 - Last-active-administrator protections; disabling accounts revokes sessions.
-- Local-console password reset clears MFA and revokes all sessions, requiring MFA enrollment again.
+- One-time MFA recovery codes are stored as hashes, can be used once, and are invalidated when regenerated or when MFA/account status is reset.
+- Users can change passwords after re-authentication; password changes revoke all active sessions. A global sign-out endpoint revokes every session for the account.
+- Local-console password reset clears MFA and recovery codes and revokes all sessions, requiring MFA enrollment again.
 - Audit records for authentication, account changes and typed operation changes.
 - Typed managed-file replacement, dry-run, explicit apply confirmation, recovery snapshot and guarded rollback; no arbitrary shell commands.
 
@@ -30,7 +32,7 @@ The MFA encryption key is stored separately from SQLite in mfa.key with mode 060
 
 ## Remaining release gates
 - Separate sandboxed privileged helper and typed OS adapters.
-- Durable/distributed rate limits, recovery-code lifecycle and administrator password-change workflow.
+- Durable/distributed rate limits and a session inventory/revocation screen for individual devices.
 - Browser end-to-end and security tests, dependency scanning, release signing and independent security review.
 - Restore tests for encrypted MFA data and disaster-recovery procedures.
 - Ubuntu and Debian VM testing on each supported architecture.
