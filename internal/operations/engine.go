@@ -30,7 +30,7 @@ func (e *Engine) cleanPath(path string) (string,error) {
 	for i,part:=range parts {
 		target=filepath.Join(target,part)
 		info,statErr:=os.Lstat(target)
-		if os.IsNotExist(statErr){break}
+		if os.IsNotExist(statErr){continue}
 		if statErr!=nil{return "",statErr}
 		if info.Mode()&os.ModeSymlink!=0{return "",fmt.Errorf("symlink components are not allowed")}
 		if i<len(parts)-1&&!info.IsDir(){return "",fmt.Errorf("parent path component is not a directory")}
