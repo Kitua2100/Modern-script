@@ -23,4 +23,4 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
   return data as T;
 }
-export const post = (path: string, body: unknown) => api(path, { method: "POST", body: JSON.stringify(body) });
+export const post = <T = unknown>(path: string, body: unknown) => api<T>(path, { method: "POST", body: JSON.stringify(body) });
