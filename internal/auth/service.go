@@ -61,5 +61,11 @@ func(s *Service)AuthenticateSession(ctx context.Context,token string)(Administra
 	if err!=nil||revoked.Valid{return Administrator{},ErrInvalidCredentials}
 	t,err:=time.Parse(time.RFC3339Nano,expires);if err!=nil||!time.Now().UTC().Before(t){return Administrator{},ErrInvalidCredentials};return a,nil
 }
-func(s *Service)RevokeSession(ctx context.Context,token string)error{sum:=sha256.Sum256([]byte(token));_,err:=s.Store.DB.ExecContext(ctx,"UPDATE sessions SET revoked_at=CURRENT_TIMESTAMP WHERE token_hash=? AND revoked_at IS NULL",hex.EncodeToString(sum[:]));return err}
+func(s *Service)RevokeSession(ctx context.Context,token string)error{
+	sum:=sha256.Sum256([]byte(token));hash:=hex.EncodeToString(sum[:])
+	tx,err:=s.Store.DB.BeginTx(ctx,nil);if err!=nil{return err};defer tx.Rollback()
+	if _,err=tx.ExecContext(ctx,"UPDATE sessions SET revoked_at=CURRENT_TIMESTAMP WHERE token_hash=? AND revoked_at IS NULL",hash);err!=nil{return err}
+	if _,err=tx.ExecContext(ctx,"INSERT INTO audit_events(actor_id,event_type,target,outcome) SELECT administrator_id,'auth.logout','','success' FROM sessions WHERE token_hash=? AND revoked_at IS NOT NULL",hash);err!=nil{return err}
+	return tx.Commit()
+}
 func(s *Service)Authorize(a Administrator,permission string)error{if !rolePermissions[a.Role][permission]{return ErrForbidden};return nil}
