@@ -3,46 +3,39 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/Kitua2100/Modern-script/internal/auth"
 	"github.com/Kitua2100/Modern-script/internal/httpapi"
+	"github.com/Kitua2100/Modern-script/internal/operations"
 	"github.com/Kitua2100/Modern-script/internal/store"
 )
 
-func main() {
+func main(){
 	logger:=slog.New(slog.NewJSONHandler(os.Stdout,nil))
-	db,err:=openStore()
-	if err!=nil { logger.Error("database initialization failed","error",err);os.Exit(1) }
-	defer db.Close()
-	service:=&auth.Service{Store:db}
-	addr:=os.Getenv("MODERN_SCRIPT_API_ADDR")
-	if addr=="" { addr="127.0.0.1:8788" }
-	server:=&http.Server{Addr:addr,Handler:httpapi.NewMuxWithAuth(service),ReadHeaderTimeout:5*time.Second,ReadTimeout:10*time.Second,WriteTimeout:15*time.Second,IdleTimeout:60*time.Second}
-	listener,err:=net.Listen("tcp",addr)
-	if err!=nil { logger.Error("API listener failed","error",err);os.Exit(1) }
-	errCh:=make(chan error,1)
-	go func(){logger.Info("Modern Script API listening","address",listener.Addr().String());if err:=server.Serve(listener);err!=nil&&!errors.Is(err,http.ErrServerClosed){errCh<-err}}()
+	dbPath:=databasePath()
+	db,err:=store.Open(dbPath);if err!=nil{logger.Error("database initialization failed","error",err);os.Exit(1)};defer db.Close()
+	key,err:=auth.LoadOrCreateKey(filepath.Join(filepath.Dir(dbPath),"mfa.key"));if err!=nil{logger.Error("MFA key initialization failed","error",err);os.Exit(1)}
+	service:=&auth.Service{Store:db,MFAKey:key}
+	root:=strings.TrimSpace(os.Getenv("MODERN_SCRIPT_MANAGED_ROOT"))
+	var engine *operations.Engine
+	if root!=""{engine=&operations.Engine{Store:db,Root:root}}
+	secure:=strings.ToLower(os.Getenv("MODERN_SCRIPT_COOKIE_SECURE"))!="false"
+	handler:=httpapi.NewServer(httpapi.Config{Auth:service,Operations:engine,LoginLimiter:auth.NewLoginLimiter(),SecureCookies:secure}).Handler()
+	addr:=os.Getenv("MODERN_SCRIPT_API_ADDR");if addr==""{addr="127.0.0.1:8788"}
+	listener,err:=net.Listen("tcp",addr);if err!=nil{logger.Error("API listener failed","error",err);os.Exit(1)}
+	server:=&http.Server{Handler:handler,ReadHeaderTimeout:5*time.Second,ReadTimeout:10*time.Second,WriteTimeout:20*time.Second,IdleTimeout:60*time.Second,MaxHeaderBytes:16*1024}
+	errCh:=make(chan error,1);go func(){logger.Info("Modern Script API listening","address",listener.Addr().String());if e:=server.Serve(listener);e!=nil&&!errors.Is(e,http.ErrServerClosed){errCh<-e}}()
 	ctx,stop:=signal.NotifyContext(context.Background(),os.Interrupt,syscall.SIGTERM);defer stop()
-	select {
-	case <-ctx.Done():
-		shutdownCtx,cancel:=context.WithTimeout(context.Background(),10*time.Second);defer cancel()
-		if err:=server.Shutdown(shutdownCtx);err!=nil{logger.Error("API shutdown failed","error",err);os.Exit(1)}
-	case err:=<-errCh:
-		logger.Error("API server failed","error",err);os.Exit(1)
-	}
+	select{case<-ctx.Done():shutdown,cancel:=context.WithTimeout(context.Background(),10*time.Second);defer cancel();if e:=server.Shutdown(shutdown);e!=nil{logger.Error("API shutdown failed","error",e);os.Exit(1)}
+	case e:=<-errCh:logger.Error("API server failed","error",e);os.Exit(1)}
 }
-func openStore()(*store.Store,error){
-	path:=os.Getenv("MODERN_SCRIPT_DB")
-	if path=="" { home,err:=os.UserHomeDir();if err!=nil{return nil,err};path=filepath.Join(home,".local","share","modern-script","modern-script.db") }
-	if path=="" { return nil,fmt.Errorf("database path is empty") }
-	return store.Open(path)
-}
+func databasePath()string{p:=strings.TrimSpace(os.Getenv("MODERN_SCRIPT_DB"));if p!=""{return p};home,err:=os.UserHomeDir();if err!=nil{return ""};return filepath.Join(home,".local","share","modern-script","modern-script.db")}
