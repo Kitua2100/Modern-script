@@ -12,6 +12,13 @@ export default function App() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const [recoveryPassword, setRecoveryPassword] = useState("");
+  const [recoveryOTP, setRecoveryOTP] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordOTP, setPasswordOTP] = useState("");
   const [host, setHost] = useState<Host | null>(null);
   const [admins, setAdmins] = useState<AdminRecord[]>([]);
   const [audit, setAudit] = useState<AuditEvent[]>([]);
@@ -49,9 +56,19 @@ export default function App() {
   async function login(event: FormEvent) {
     event.preventDefault(); setError(""); setNotice("");
     try {
-      await post("/api/v1/auth/login", { username, password, otp });
-      await refresh(); setPassword(""); setOtp("");
+      await post("/api/v1/auth/login", { username, password, otp, recovery_code: recoveryCode });
+      await refresh(); setPassword(""); setOtp(""); setRecoveryCode("");
     } catch (e) { setError((e as Error).message); }
+  }
+  async function logoutAll() { try { await post("/api/v1/auth/logout-all", {}); } finally { setSession(null); setHost(null); setAdmins([]); setAudit([]); } }
+  async function changePassword(event: FormEvent) {
+    event.preventDefault(); setError("");
+    try { await post("/api/v1/auth/password", { current_password: currentPassword, new_password: newPassword, otp: passwordOTP }); setSession(null); setCurrentPassword(""); setNewPassword(""); setPasswordOTP(""); setNotice("Password changed. Sign in again with your new password."); }
+    catch (e) { setError((e as Error).message); }
+  }
+  async function generateRecoveryCodes() {
+    try { const result = await post<{ codes: string[]; warning: string }>("/api/v1/security/mfa/recovery-codes", { password: recoveryPassword, otp: recoveryOTP }); setRecoveryCodes(result.codes); setRecoveryPassword(""); setRecoveryOTP(""); setNotice(result.warning); }
+    catch (e) { setError((e as Error).message); }
   }
   async function logout() {
     try { await post("/api/v1/auth/logout", {}); } finally { setSession(null); setHost(null); setAdmins([]); setAudit([]); }
@@ -107,7 +124,7 @@ export default function App() {
         <label>Authenticator code <span className="muted">(if enabled)</span><input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, ""))} /></label>
         <button className="primary">Sign in securely</button>
       </form>
-      <p className="fine">Sessions are protected by HttpOnly cookies. Never share your password or authenticator code.</p>
+      {notice && <div className="alert success">{notice}</div>}<p className="fine">Sessions are protected by HttpOnly cookies. Never share your password, authenticator code or recovery codes.</p>
     </section>
   </main>;
 
@@ -119,7 +136,7 @@ export default function App() {
       <div className="side-foot"><span className="online-dot" /> Local management API</div>
     </aside>
     <main className="main">
-      <header className="topbar"><div><p className="eyebrow">MANAGEMENT CONSOLE</p><h1>Overview</h1></div><div className="account"><span><b>{session.administrator.username}</b><small>{session.administrator.role}</small></span><button className="secondary" onClick={logout}>Sign out</button></div></header>
+      <header className="topbar"><div><p className="eyebrow">MANAGEMENT CONSOLE</p><h1>Overview</h1></div><div className="account"><span><b>{session.administrator.username}</b><small>{session.administrator.role}</small></span><button className="secondary" onClick={logout}>Sign out</button><button className="secondary" onClick={logoutAll}>Sign out all devices</button></div></header>
       {error && <div className="alert error">{error}<button onClick={() => setError("")}>Dismiss</button></div>}
       {notice && <div className="alert success">{notice}<button onClick={() => setNotice("")}>Dismiss</button></div>}
       <section id="overview" className="metrics">
@@ -144,7 +161,7 @@ export default function App() {
       </section>
       <section id="security" className="panel">
         <div className="section-head"><div><p className="eyebrow">ACCOUNT PROTECTION</p><h2>Multi-factor authentication</h2></div><span className={session.mfa_enabled ? "pill good-bg" : "pill warn-bg"}>{session.mfa_enabled ? "Enabled" : "Recommended"}</span></div>
-        {session.mfa_enabled ? <><p className="muted">Authenticator verification is required at sign-in. Disabling MFA will lock management functions until you enroll again.</p><div className="stack"><label>Current password<input type="password" value={mfaDisablePassword} onChange={e => setMfaDisablePassword(e.target.value)} /></label><label>Current authenticator code<input inputMode="numeric" maxLength={6} value={mfaDisableCode} onChange={e => setMfaDisableCode(e.target.value.replace(/\\D/g, ""))} /></label><button className="danger" onClick={disableMFA}>Disable MFA</button></div></> :
+        {session.mfa_enabled ? <><p className="muted">Authenticator verification is required at sign-in. Keep recovery codes offline. Disabling MFA will lock management functions until you enroll again.</p><div className="stack"><label>Confirm password to issue new recovery codes<input type="password" value={recoveryPassword} onChange={e => setRecoveryPassword(e.target.value)} /></label><label>Current authenticator code<input inputMode="numeric" maxLength={6} value={recoveryOTP} onChange={e => setRecoveryOTP(e.target.value.replace(/\\D/g, ""))} /></label><button className="secondary" onClick={generateRecoveryCodes}>Generate new recovery codes</button>{recoveryCodes.length>0 && <div className="secret-box"><small>Save these codes offline. They are displayed only once; generating new codes invalidates old ones.</small>{recoveryCodes.map(code => <code key={code}>{code}</code>)}</div>}<div className="divider" /><label>Current password<input type="password" value={mfaDisablePassword} onChange={e => setMfaDisablePassword(e.target.value)} /></label><label>Current authenticator code<input inputMode="numeric" maxLength={6} value={mfaDisableCode} onChange={e => setMfaDisableCode(e.target.value.replace(/\\D/g, ""))} /></label><button className="danger" onClick={disableMFA}>Disable MFA</button></div></> :
           <><p className="muted">Enable time-based one-time passwords (TOTP) with an authenticator app. Your secret is encrypted at rest on the server.</p>
           <div className="stack"><label>Confirm your password<input type="password" value={mfaPassword} onChange={e => setMfaPassword(e.target.value)} /></label><button className="secondary" onClick={startMFA}>Generate authenticator secret</button>
           {mfaSecret && <><div className="secret-box"><small>Enter this key manually in your authenticator app</small><code>{mfaSecret}</code></div><label>Six-digit code<input inputMode="numeric" maxLength={6} value={mfaCode} onChange={e => setMfaCode(e.target.value.replace(/\D/g, ""))} /></label><button className="primary" onClick={confirmMFA}>Verify and enable MFA</button></>}</div></>}
