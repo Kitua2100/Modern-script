@@ -22,6 +22,7 @@ func TestPlanApplyRollback(t *testing.T){
 	eng,actor:=testEngine(t)
 	r:=Request{Type:"managed-file.replace",Path:"cfg/test.conf",Content:[]byte("new")}
 	p,err:=eng.Plan(context.Background(),r);if err!=nil||p.Exists{t.Fatalf("plan=%+v err=%v",p,err)}
+	r.ExpectedCurrentSHA256=p.CurrentSHA256
 	if _,err=eng.Apply(context.Background(),actor,r,false);err==nil{t.Fatal("missing confirmation accepted")}
 	id,err:=eng.Apply(context.Background(),actor,r,true);if err!=nil{t.Fatal(err)}
 	target:=filepath.Join(eng.Root,"cfg/test.conf")
@@ -37,7 +38,19 @@ func TestRejectUnsafeRequests(t *testing.T){
 func TestRollbackDoesNotOverwriteExternalChanges(t *testing.T){
 	eng,actor:=testEngine(t)
 	r:=Request{Type:"managed-file.replace",Path:"a",Content:[]byte("one")}
+	p,err:=eng.Plan(context.Background(),r);if err!=nil{t.Fatal(err)};r.ExpectedCurrentSHA256=p.CurrentSHA256
 	id,err:=eng.Apply(context.Background(),actor,r,true);if err!=nil{t.Fatal(err)}
 	if err=os.WriteFile(filepath.Join(eng.Root,"a"),[]byte("tampered"),0600);err!=nil{t.Fatal(err)}
 	if err=eng.Rollback(context.Background(),actor,id);err==nil{t.Fatal("rollback overwrote external change")}
+}
+
+func TestApplyRejectsChangesSinceDryRun(t *testing.T){
+	eng,actor:=testEngine(t);target:=filepath.Join(eng.Root,"existing.conf")
+	if err:=os.WriteFile(target,[]byte("original"),0600);err!=nil{t.Fatal(err)}
+	r:=Request{Type:"managed-file.replace",Path:"existing.conf",Content:[]byte("proposed")}
+	p,err:=eng.Plan(context.Background(),r);if err!=nil{t.Fatal(err)}
+	r.ExpectedCurrentSHA256=p.CurrentSHA256
+	if err=os.WriteFile(target,[]byte("changed by another process"),0600);err!=nil{t.Fatal(err)}
+	if _,err=eng.Apply(context.Background(),actor,r,true);err==nil{t.Fatal("stale dry-run plan was applied")}
+	b,err:=os.ReadFile(target);if err!=nil||string(b)!="changed by another process"{t.Fatalf("external change overwritten: %q err=%v",b,err)}
 }
