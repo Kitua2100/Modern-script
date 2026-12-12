@@ -33,7 +33,7 @@ func run(args []string) error {
 	case "admin":
 		if len(args)<2{return usage()}
 		db,err:=openStore();if err!=nil{return err};defer db.Close()
-		svc:=&auth.Service{Store:db}
+		svc,err:=newAuthService(db);if err!=nil{return err}
 		switch args[1] {
 		case "bootstrap":
 			fmt.Print("Administrator username: ");var username string
@@ -45,16 +45,21 @@ func run(args []string) error {
 			fmt.Print("Username: ");var username string
 			if _,err=fmt.Scanln(&username);err!=nil{return err}
 			fmt.Print("Password (input hidden): ");password,readErr:=term.ReadPassword(int(os.Stdin.Fd()));fmt.Println();if readErr!=nil{return readErr}
-			a,session,err:=svc.Authenticate(ctx,username,string(password));if err!=nil{return err}
+			fmt.Print("Authenticator code (leave blank if MFA is not enabled): ");var otp string;_,_ = fmt.Scanln(&otp)
+			a,session,err:=svc.AuthenticateWithMFA(ctx,username,string(password),strings.TrimSpace(otp));if err!=nil{return err}
 			fmt.Printf("Authenticated as %s (%s). Session expires %s UTC.\n",a.Username,a.Role,session.ExpiresAt.Format("2006-01-02 15:04:05"))
 			fmt.Println("Set MODERN_SCRIPT_TOKEN to this session token for subsequent CLI commands:")
 			fmt.Println(session.Token);return nil
+		case "reset-password":
+			fmt.Print("Administrator username: ");var username string;if _,err=fmt.Scanln(&username);err!=nil{return err}
+			fmt.Print("New password (input hidden): ");password,readErr:=term.ReadPassword(int(os.Stdin.Fd()));fmt.Println();if readErr!=nil{return readErr}
+			if err=svc.ResetPasswordLocal(ctx,username,string(password));err!=nil{return err};fmt.Println("Password reset. All existing sessions for this administrator were revoked.");return nil
 		default:return usage()
 		}
 	case "operation":
 		if len(args)<2{return usage()}
 		db,err:=openStore();if err!=nil{return err};defer db.Close()
-		svc:=&auth.Service{Store:db}
+		svc,err:=newAuthService(db);if err!=nil{return err}
 		actor,err:=svc.AuthenticateSession(ctx,os.Getenv("MODERN_SCRIPT_TOKEN"));if err!=nil{return fmt.Errorf("login first with 'admin login' and set MODERN_SCRIPT_TOKEN: %w",err)}
 		root:=os.Getenv("MODERN_SCRIPT_MANAGED_ROOT");if root==""{return fmt.Errorf("MODERN_SCRIPT_MANAGED_ROOT must point to a dedicated, non-system managed directory")}
 		engine:=operations.Engine{Store:db,Root:root}
@@ -86,13 +91,15 @@ func run(args []string) error {
 	}
 }
 
+func newAuthService(db *store.Store)(*auth.Service,error){p:=os.Getenv("MODERN_SCRIPT_DB");if p==""{home,err:=os.UserHomeDir();if err!=nil{return nil,err};p=filepath.Join(home,".local","share","modern-script","modern-script.db")};key,err:=auth.LoadOrCreateKey(filepath.Join(filepath.Dir(p),"mfa.key"));if err!=nil{return nil,err};return &auth.Service{Store:db,MFAKey:key},nil}
+
 func openStore()(*store.Store,error){p:=os.Getenv("MODERN_SCRIPT_DB");if p==""{home,err:=os.UserHomeDir();if err!=nil{return nil,err};p=filepath.Join(home,".local","share","modern-script","modern-script.db")};if strings.TrimSpace(p)==""{return nil,fmt.Errorf("database path is empty")};return store.Open(p)}
 func usage()error{fmt.Fprint(os.Stderr,`Modern Script CLI
 Usage:
   modern-script version
   modern-script host
   modern-script db migrate
-  modern-script admin bootstrap|login
+  modern-script admin bootstrap|login|reset-password
   modern-script operation plan --path RELATIVE --content-file FILE
   modern-script operation apply --path RELATIVE --content-file FILE --confirm
   modern-script operation rollback --id OPERATION_ID
