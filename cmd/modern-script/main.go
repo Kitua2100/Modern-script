@@ -46,7 +46,8 @@ func run(args []string) error {
 			if _,err=fmt.Scanln(&username);err!=nil{return err}
 			fmt.Print("Password (input hidden): ");password,readErr:=term.ReadPassword(int(os.Stdin.Fd()));fmt.Println();if readErr!=nil{return readErr}
 			fmt.Print("Authenticator code (leave blank if MFA is not enabled): ");var otp string;_,_ = fmt.Scanln(&otp)
-			a,session,err:=svc.AuthenticateWithMFA(ctx,username,string(password),strings.TrimSpace(otp));if err!=nil{return err}
+			fmt.Print("One-time recovery code (if needed): ");var recovery string;_,_ = fmt.Scanln(&recovery)
+			a,session,err:=svc.AuthenticateWithFactors(ctx,username,string(password),strings.TrimSpace(otp),strings.TrimSpace(recovery));if err!=nil{return err}
 			fmt.Printf("Authenticated as %s (%s). Session expires %s UTC.\n",a.Username,a.Role,session.ExpiresAt.Format("2006-01-02 15:04:05"))
 			fmt.Println("Set MODERN_SCRIPT_TOKEN to this session token for subsequent CLI commands:")
 			fmt.Println(session.Token);return nil
