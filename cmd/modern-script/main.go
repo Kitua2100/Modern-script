@@ -81,6 +81,7 @@ func run(args []string) error {
 			if args[1]=="plan"{fmt.Println("Dry run only; no files were changed.");return nil}
 			if !*confirm{return fmt.Errorf("no changes made: rerun with --confirm after reviewing the plan")}
 			req.ExpectedCurrentSHA256=plan.CurrentSHA256
+			req.ExpectedProposedSHA256=plan.ProposedSHA256
 			id,err:=engine.Apply(ctx,actor.ID,req,true);if err!=nil{return err};fmt.Println("Applied operation ID:",id);return nil
 		case "rollback":
 			fs:=flag.NewFlagSet("operation rollback",flag.ContinueOnError);id:=fs.String("id","","operation ID")
