@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -90,6 +91,6 @@ func(s *Server)csrfName()string{if s.cfg.SecureCookies{return csrfCookie};return
 func(s *Server)setCookie(w http.ResponseWriter,name,value string,httpOnly bool,expires time.Time){http.SetCookie(w,&http.Cookie{Name:name,Value:value,Path:"/",Expires:expires,MaxAge:int(time.Until(expires).Seconds()),HttpOnly:httpOnly,Secure:s.cfg.SecureCookies,SameSite:http.SameSiteStrictMode})}
 func(s *Server)clearCookie(w http.ResponseWriter,name string,httpOnly bool){http.SetCookie(w,&http.Cookie{Name:name,Value:"",Path:"/",MaxAge:-1,HttpOnly:httpOnly,Secure:s.cfg.SecureCookies,SameSite:http.SameSiteStrictMode})}
 func administratorFrom(r *http.Request)auth.Administrator{a,_:=r.Context().Value(administratorKey).(auth.Administrator);return a}
-func decodeJSON(w http.ResponseWriter,r *http.Request,dst any,limit int64)error{if !strings.HasPrefix(r.Header.Get("Content-Type"),"application/json"){return errors.New("content type must be application/json")};r.Body=http.MaxBytesReader(w,r.Body,limit);dec:=json.NewDecoder(r.Body);dec.DisallowUnknownFields();if err:=dec.Decode(dst);err!=nil{return err};if dec.Decode(new(any))!=errors.New("EOF"){return fmt.Errorf("request must contain one JSON value")};return nil}
+func decodeJSON(w http.ResponseWriter,r *http.Request,dst any,limit int64)error{if !strings.HasPrefix(r.Header.Get("Content-Type"),"application/json"){return errors.New("content type must be application/json")};r.Body=http.MaxBytesReader(w,r.Body,limit);dec:=json.NewDecoder(r.Body);dec.DisallowUnknownFields();if err:=dec.Decode(dst);err!=nil{return err};if err:=dec.Decode(new(any));err!=io.EOF{return fmt.Errorf("request must contain one JSON value")};return nil}
 func writeJSON(w http.ResponseWriter,status int,value any){w.Header().Set("Content-Type","application/json; charset=utf-8");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(value)}
 func writeError(w http.ResponseWriter,status int,message string){writeJSON(w,status,map[string]string{"error":message})}
