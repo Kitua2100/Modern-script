@@ -64,7 +64,7 @@ func(s *Server)login(w http.ResponseWriter,r *http.Request){
 	a,sess,err:=s.cfg.Auth.AuthenticateWithMFA(r.Context(),in.Username,in.Password,in.OTP);if err!=nil{writeError(w,401,"invalid credentials or authenticator code");return}
 	s.cfg.LoginLimiter.Success(r)
 	csrf,err:=randomToken(32);if err!=nil{writeError(w,500,"could not create session");return}
-	s.setCookie(w,sessionCookie,sess.Token,true,sess.ExpiresAt);s.setCookie(w,csrfCookie,csrf,false,sess.ExpiresAt)
+	s.setCookie(w,s.sessionName(),sess.Token,true,sess.ExpiresAt);s.setCookie(w,s.csrfName(),csrf,false,sess.ExpiresAt)
 	writeJSON(w,200,map[string]any{"administrator":a,"expires_at":sess.ExpiresAt,"csrf_token":csrf})
 }
 func(s *Server)me(w http.ResponseWriter,r *http.Request){a:=administratorFrom(r);var mfa bool;_ = s.cfg.Auth.Store.DB.QueryRowContext(r.Context(),"SELECT mfa_enabled FROM administrators WHERE id=?",a.ID).Scan(&mfa);writeJSON(w,200,map[string]any{"administrator":a,"mfa_enabled":mfa})}
