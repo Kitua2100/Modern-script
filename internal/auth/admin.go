@@ -17,3 +17,18 @@ func(s *Service)ConfirmMFA(ctx context.Context,id int64,code string,key []byte)e
 func(s *Service)VerifyMFA(ctx context.Context,id int64,code string,key []byte)bool{var enc []byte;if s.Store.DB.QueryRowContext(ctx,"SELECT mfa_secret FROM administrators WHERE id=? AND mfa_enabled=1",id).Scan(&enc)!=nil{return false};secret,err:=decryptSecret(key,enc);return err==nil&&verifyTOTP(string(secret),code,nowUTC())}
 func(s *Service)DisableMFA(ctx context.Context,id int64,password string,code string,key []byte)error{var hash string;if err:=s.Store.DB.QueryRowContext(ctx,"SELECT password_hash FROM administrators WHERE id=?",id).Scan(&hash);err!=nil{return err};if !VerifyPassword(hash,password)||!s.VerifyMFA(ctx,id,code,key){return ErrInvalidCredentials};_,err:=s.Store.DB.ExecContext(ctx,"UPDATE administrators SET mfa_enabled=0,mfa_secret=NULL,mfa_pending_secret=NULL WHERE id=?",id);return err}
 func nowUTC()time.Time{return time.Now().UTC()}
+
+func(s *Service)CreateAdministrator(ctx context.Context,actor int64,username,password,role string)error{
+	username=strings.TrimSpace(username);if !usernamePattern.MatchString(username){return fmt.Errorf("invalid username")}
+	if role!="administrator"&&role!="operator"&&role!="viewer"{return fmt.Errorf("invalid role")}
+	hash,err:=HashPassword(password);if err!=nil{return err}
+	tx,err:=s.Store.DB.BeginTx(ctx,nil);if err!=nil{return err};defer tx.Rollback()
+	if _,err=tx.ExecContext(ctx,"INSERT INTO administrators(username,password_hash,role) VALUES(?,?,?)",username,hash,role);err!=nil{return err}
+	if _,err=tx.ExecContext(ctx,"INSERT INTO audit_events(actor_id,event_type,target,outcome) VALUES(?,'administrator.created',?,'success')",actor,username);err!=nil{return err}
+	return tx.Commit()
+}
+func(s *Service)AuditEvents(ctx context.Context,limit int)([]map[string]any,error){
+	if limit<1||limit>200{limit=100}
+	rows,err:=s.Store.DB.QueryContext(ctx,"SELECT id,actor_id,event_type,target,outcome,created_at FROM audit_events ORDER BY id DESC LIMIT ?",limit);if err!=nil{return nil,err};defer rows.Close()
+	out:=[]map[string]any{};for rows.Next(){var id int64;var actor sql.NullInt64;var typ,target,outcome,created string;if err=rows.Scan(&id,&actor,&typ,&target,&outcome,&created);err!=nil{return nil,err};var a any;if actor.Valid{a=actor.Int64};out=append(out,map[string]any{"id":id,"actor_id":a,"event_type":typ,"target":target,"outcome":outcome,"created_at":created})};return out,rows.Err()
+}
