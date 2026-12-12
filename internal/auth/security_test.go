@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"path/filepath"
+	"net/http/httptest"
 	"testing"
 	"time"
 
