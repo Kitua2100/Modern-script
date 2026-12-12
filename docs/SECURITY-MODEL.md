@@ -1,61 +1,38 @@
 # Modern Script Security Model
 
-Status: mandatory engineering baseline  
-Applies to: installer, CLI, API, dashboard, modules, release artifacts and documentation.
+Status: mandatory engineering baseline; current implementation is pre-release.
 
 ## Trust boundaries
+1. Browser and terminal clients are untrusted. Every API operation is authenticated and authorized server-side.
+2. The management API runs unprivileged and binds to loopback by default.
+3. The current typed file operation is confined to a dedicated managed root. It is not a shell proxy and does not grant general sudo access.
+4. A separately sandboxed privileged helper is a prerequisite before system-level administration is enabled.
+5. External services, package repositories, downloaded binaries and module inputs are untrusted.
 
-1. Browser/terminal clients are untrusted. Every request is authenticated and authorized on the server.
-2. The management API is unprivileged and must not run as root.
-3. The privileged host-operation boundary accepts only typed, allow-listed requests. It is not a shell proxy.
-4. Protocol modules are separate capabilities. Installing one does not grant it access to unrelated secrets or modules.
-5. External services, package repositories, Telegram and downloaded binaries are untrusted inputs until verified.
+## Implemented controls
+- Default-deny RBAC for administrator, operator and viewer roles.
+- One-time local bootstrap; no default credentials.
+- Argon2id password hashes and 14-byte minimum passwords.
+- Random opaque sessions, SHA-256 token hashes at rest, expiry and revocation.
+- Browser session cookies are HttpOnly, Secure and SameSite=Strict; bearer tokens are not exposed to browser JavaScript.
+- CSRF double-submit token plus same-origin Origin validation for state-changing browser routes; no permissive CORS.
+- TOTP MFA secrets encrypted at rest with AES-256-GCM and a separate mode-0600 key file. MFA enrollment gates management endpoints by default.
+- Per-client in-memory login and MFA throttling; reverse-proxy client IP is trusted only when the direct peer is loopback.
+- Request size limits, strict JSON decoding, security response headers and loopback-only API default.
+- Server-side permission checks on host, operation, audit and administrator endpoints.
+- Last-active-administrator protections; disabling accounts revokes sessions.
+- Local-console password reset clears MFA and revokes all sessions, requiring MFA enrollment again.
+- Audit records for authentication, account changes and typed operation changes.
+- Typed managed-file replacement, dry-run, explicit apply confirmation, recovery snapshot and guarded rollback; no arbitrary shell commands.
 
-## Required controls
+## Key custody and deployment
+The MFA encryption key is stored separately from SQLite in mfa.key with mode 0600 inside a private data directory. Back up the database and key together. Use a same-origin HTTPS reverse proxy; do not expose the API directly to the Internet. The sample Nginx site forwards only /api/ to 127.0.0.1:8788 and preserves the original host, client IP and HTTPS scheme.
 
-- Default-deny authorization and server-side RBAC on every endpoint and operation.
-- Loopback-only API binding by default; TLS and explicit network policy required for remote access.
-- No default credentials. First administrator is created through a local, one-time bootstrap flow.
-- Password hashing with Argon2id or an equivalently reviewed modern password-hashing scheme.
-- Revocable, expiring sessions; secure cookie settings and CSRF protection when cookie-based auth is used.
-- MFA-ready identity model; privileged accounts should support MFA before production release.
-- Strict validation for usernames, domains, ports, paths, quotas and expiry values.
-- Never build shell commands by concatenating user-controlled input. Prefer direct exec argument arrays and fixed executable paths.
-- Secrets, tokens, private keys and credential-bearing configuration are redacted from logs and API responses.
-- Rate limits and lockout/backoff for authentication and recovery.
-- Audit records for authentication, authorization failures and all state-changing operations.
-- Explicit confirmation and re-authentication for destructive or connectivity-affecting changes.
-- Back up files before replacement; validate candidate config before atomic activation.
-- Verify service health after changes and rollback on failed verification where safe.
-- Firewall changes must preserve the current management connection; otherwise abort.
-- Installer defaults to read-only checks and plan output. No unattended destructive upgrade.
-- Release artifacts must be versioned, checksummed and eventually signed; dependency versions must be pinned and reviewed.
+## Remaining release gates
+- Separate sandboxed privileged helper and typed OS adapters.
+- Durable/distributed rate limits, recovery-code lifecycle and administrator password-change workflow.
+- Browser end-to-end and security tests, dependency scanning, release signing and independent security review.
+- Restore tests for encrypted MFA data and disaster-recovery procedures.
+- Ubuntu and Debian VM testing on each supported architecture.
 
-## Privileged operation contract
-
-A privileged operation must declare:
-- stable operation identifier and version;
-- required capability/permission;
-- exact typed inputs and validation rules;
-- files/services/resources it may modify;
-- preconditions and conflict checks;
-- plan output;
-- apply implementation using fixed executables and argument arrays;
-- postcondition verification;
-- rollback or documented non-rollbackable behavior;
-- audit event fields.
-
-The helper rejects unknown operation identifiers, unexpected fields, oversized inputs and paths outside approved roots. It must not accept raw shell, scripts, command strings or arbitrary executable paths from clients.
-
-## Safe development and testing
-
-- Unit tests must not require root or contact production hosts.
-- Integration tests use disposable VMs/containers and isolated temporary directories.
-- Destructive host tests are opt-in and require an explicit test environment marker.
-- CI must not hold production SSH keys, cloud credentials or deployment secrets.
-- Never use the owner's production VPS as a test runner.
-- Security regressions block release; compatibility claims require recorded test evidence.
-
-## Incident and recovery expectations
-
-Provide a documented way to revoke sessions, disable a module, restore prior configuration, rotate secrets and inspect audit logs. Backups are not considered valid until a restore test succeeds.
+No production host should be administered by this pre-release build. CI must not hold production SSH keys or cloud credentials.
