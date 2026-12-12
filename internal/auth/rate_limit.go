@@ -24,7 +24,7 @@ func(l *LoginLimiter)Allow(r *http.Request)bool{
 	l.entries[key]=v
 	return v.count<=l.limit
 }
-func(l *LoginLimiter)Success(r *http.Request){host,_,err:=net.SplitHostPort(r.RemoteAddr);if err!=nil{host=r.RemoteAddr};l.mu.Lock();delete(l.entries,strings.ToLower(host));l.mu.Unlock()}
+func(l *LoginLimiter)Success(r *http.Request){host,_,err:=net.SplitHostPort(r.RemoteAddr);if err!=nil{host=r.RemoteAddr};l.mu.Lock();delete(l.entries,strings.ToLower(clientHost(r,host)));l.mu.Unlock()}
 
 func clientHost(r *http.Request,fallback string)string{
 	remote,_,err:=net.SplitHostPort(r.RemoteAddr);if err!=nil{return fallback}
