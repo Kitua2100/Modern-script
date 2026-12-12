@@ -22,7 +22,7 @@ Detection reads `/etc/os-release` and reports distribution, version and architec
 The initial allow-listed operation is `managed-file.replace`: a relative path under an explicitly configured managed root and content up to 1 MiB. Planning is read-only. Applying requires explicit confirmation, uses a private temporary file and atomic rename, and stores the previous content. Rollback verifies the target still matches the operation's output hash and refuses to overwrite intervening external changes. It never runs shell commands or writes outside the configured root.
 
 ## Limitations
-- HTTP API currently exposes health/readiness only; authenticated API routes and dashboard integration are next.
-- MFA, rate limits, recovery workflows and a separate sandboxed privileged helper remain unimplemented.
+- HTTP API exposes health/readiness plus administrator login, session identity and logout. Typed operation routes and dashboard integration are next.
+- MFA, login rate limiting, recovery workflows, administrator provisioning/role-management endpoints and a separate sandboxed privileged helper remain unimplemented.
 - CLI currently supports host detection, migrations and one-time administrator bootstrap. Operation commands will be wired after authenticated CLI/API sessions are implemented.
 - Do not expose this pre-alpha service publicly or use it on production hosts.
