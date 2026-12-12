@@ -87,7 +87,7 @@ func run(args []string) error {
 }
 
 func openStore()(*store.Store,error){p:=os.Getenv("MODERN_SCRIPT_DB");if p==""{home,err:=os.UserHomeDir();if err!=nil{return nil,err};p=filepath.Join(home,".local","share","modern-script","modern-script.db")};if strings.TrimSpace(p)==""{return nil,fmt.Errorf("database path is empty")};return store.Open(p)}
-func usage()error{fmt.Fprintln(os.Stderr,`Modern Script CLI
+func usage()error{fmt.Fprint(os.Stderr,`Modern Script CLI
 Usage:
   modern-script version
   modern-script host
