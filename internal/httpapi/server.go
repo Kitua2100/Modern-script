@@ -14,9 +14,9 @@ type healthResponse struct { Status string `json:"status"`; Time string `json:"t
 type loginRequest struct { Username string `json:"username"`; Password string `json:"password"` }
 type authResponse struct { Administrator auth.Administrator `json:"administrator"`; Token string `json:"token,omitempty"`; ExpiresAt time.Time `json:"expires_at,omitempty"` }
 
-func NewMux() *http.ServeMux { return newMux(nil) }
-func NewMuxWithAuth(service *auth.Service) *http.ServeMux { return newMux(service) }
-func newMux(service *auth.Service) *http.ServeMux {
+func NewMux() http.Handler { return newMux(nil) }
+func NewMuxWithAuth(service *auth.Service) http.Handler { return newMux(service) }
+func newMux(service *auth.Service) http.Handler {
 	mux:=http.NewServeMux()
 	mux.HandleFunc("GET /healthz",healthHandler)
 	mux.HandleFunc("GET /readyz",healthHandler)
@@ -58,7 +58,7 @@ func authenticated(service *auth.Service,next http.Handler)http.Handler {
 		if !strings.HasPrefix(header,"Bearer ")||len(header)<=7 { writeError(w,http.StatusUnauthorized,"authentication required");return }
 		a,err:=service.AuthenticateSession(r.Context(),strings.TrimSpace(strings.TrimPrefix(header,"Bearer ")))
 		if err!=nil { writeError(w,http.StatusUnauthorized,"authentication required");return }
-		next.ServeHTTP(w,r.WithContext(withAdministrator(r,a)))
+		next.ServeHTTP(w,withAdministrator(r,a))
 	})
 }
 func withAdministrator(r *http.Request,a auth.Administrator)*http.Request{ctx:=context.WithValue(r.Context(),administratorKey,a);return r.WithContext(ctx)}
