@@ -17,6 +17,7 @@ func(l *LoginLimiter)Allow(r *http.Request)bool{
 	now:=time.Now()
 	l.mu.Lock();defer l.mu.Unlock()
 	if len(l.entries)>10000{for k,v:=range l.entries{if now.Sub(v.started)>2*l.window&&now.After(v.blockedUntil){delete(l.entries,k)}}}
+	if _,exists:=l.entries[key];!exists&&len(l.entries)>=10000{oldest:="";var oldestAt time.Time;for k,v:=range l.entries{if oldest==""||v.started.Before(oldestAt){oldest=k;oldestAt=v.started}};delete(l.entries,oldest)}
 	v:=l.entries[key]
 	if now.Before(v.blockedUntil){return false}
 	if v.started.IsZero()||now.Sub(v.started)>l.window{v=loginWindow{started:now}}
