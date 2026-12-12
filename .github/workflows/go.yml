@@ -22,6 +22,13 @@ jobs:
           cache: true
       - name: Normalize Go sources in the ephemeral CI workspace
         run: gofmt -w cmd internal
+      - name: Resolve and record module checksums
+        run: |
+          go mod tidy
+          echo '--- GO MOD ---'
+          cat go.mod
+          echo '--- GO SUM ---'
+          cat go.sum
       - name: Vet
         run: go vet ./...
       - name: Unit tests
