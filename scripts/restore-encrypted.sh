@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+
+BACKUP=${1:-}
+DB_PATH=${MODERN_SCRIPT_DB:-/var/lib/modern-script/modern-script.db}
+DATA_DIR="$(dirname "$DB_PATH")"
+KEY_PATH="$DATA_DIR/mfa.key"
+SERVICE=${MODERN_SCRIPT_API_SERVICE:-modern-script-api.service}
+if [[ -z "$BACKUP" || ! -f "$BACKUP" || -L "$BACKUP" ]]; then echo "Usage: $0 /secure/path/backup.age" >&2; exit 2; fi
+for tool in age tar sha256sum sqlite3 systemctl; do command -v "$tool" >/dev/null || { echo "Missing required tool: $tool" >&2; exit 1; }; done
+[[ $EUID -eq 0 ]] || { echo "Run restore as root (sudo)." >&2; exit 1; }
+[[ -d "$DATA_DIR" && ! -L "$DATA_DIR" ]] || { echo "Database directory must exist and must not be a symlink." >&2; exit 1; }
+
+tmp="$(mktemp -d)"
+rollback="$DATA_DIR/.restore-rollback-$(date -u +%Y%m%dT%H%M%SZ)"
+trap 'rm -rf "$tmp"' EXIT
+age -d -o "$tmp/payload.tar.gz" "$BACKUP"
+mkdir "$tmp/extracted"
+tar -tzf "$tmp/payload.tar.gz" | while IFS= read -r entry; do
+  case "$entry" in /*|../*|*/../*|..|*/..) echo "Unsafe archive path: $entry" >&2; exit 1;; esac
+done
+tar --no-same-owner --no-same-permissions -xzf "$tmp/payload.tar.gz" -C "$tmp/extracted"
+cd "$tmp/extracted"
+sha256sum -c SHA256SUMS
+[[ "$(stat -c '%s' mfa.key)" == "32" ]] || { echo "Invalid MFA key length." >&2; exit 1; }
+[[ "$(sqlite3 modern-script.db 'PRAGMA integrity_check;')" == "ok" ]] || { echo "Backup database integrity check failed." >&2; exit 1; }
+chmod 600 modern-script.db mfa.key
+cd /
+
+mkdir -m 700 "$rollback"
+[[ ! -L "$DB_PATH" && ! -L "$KEY_PATH" ]] || { echo "Refusing symlink database or key." >&2; exit 1; }
+cp -a -- "$DB_PATH" "$rollback/modern-script.db"
+cp -a -- "$KEY_PATH" "$rollback/mfa.key"
+systemctl stop "$SERVICE"
+install -o root -g root -m 600 "$tmp/extracted/modern-script.db" "$DB_PATH"
+install -o root -g root -m 600 "$tmp/extracted/mfa.key" "$KEY_PATH"
+if systemctl start "$SERVICE"; then
+  echo "Restore completed. Previous database and MFA key retained at $rollback"
+else
+  echo "Service failed after restore; restoring previous database and MFA key." >&2
+  systemctl stop "$SERVICE" || true
+  install -o root -g root -m 600 "$rollback/modern-script.db" "$DB_PATH"
+  install -o root -g root -m 600 "$rollback/mfa.key" "$KEY_PATH"
+  systemctl start "$SERVICE"
+  exit 1
+fi
