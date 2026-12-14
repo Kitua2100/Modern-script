@@ -55,6 +55,8 @@ jobs:
         run: |
           gofmt -w cmd internal
           go mod tidy -diff
+      - name: Validate backup and restore shell syntax
+        run: bash -n scripts/backup-encrypted.sh scripts/restore-encrypted.sh
       - run: go vet ./...
       - name: Scan Go dependencies and reachable code for known vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
