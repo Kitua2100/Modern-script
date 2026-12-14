@@ -38,7 +38,7 @@ func rootFD(root string)(int,error){
 	abs,err:=filepath.Abs(root);if err!=nil{return -1,err}
 	fd,err:=unix.Open(abs,unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC|unix.O_NOFOLLOW,0);if err!=nil{return -1,err}
 	var st unix.Stat_t;if err=unix.Fstat(fd,&st);err!=nil{unix.Close(fd);return -1,err}
-	if st.Mode&unix.S_IFMT!=unix.S_IFDIR||st.Mode&0022!=0{unix.Close(fd);return -1,fmt.Errorf("managed root must be a directory not writable by group or others")}
+	if st.Mode&unix.S_IFMT!=unix.S_IFDIR||st.Uid!=0||st.Mode&0022!=0{unix.Close(fd);return -1,fmt.Errorf("managed root must be a directory not writable by group or others")}
 	return fd,nil
 }
 func parentFD(root int,path string)(int,string,error){
