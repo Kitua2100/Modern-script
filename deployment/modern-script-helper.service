@@ -6,7 +6,7 @@ Before=modern-script-api.service
 [Service]
 Type=simple
 User=root
-Group=root
+Group=modern-script-api
 UMask=0077
 ExecStart=/usr/local/libexec/modern-script-helper --socket /run/modern-script/helper.sock --root /var/lib/modern-script/managed --allowed-uid 991 --allowed-gid 991
 RuntimeDirectory=modern-script
