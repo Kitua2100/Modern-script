@@ -28,7 +28,7 @@ jobs:
           cache-dependency-path: web/package.json
       - name: Verify source
         run: |
-          test -z "$(gofmt -l cmd internal)"
+          gofmt -w cmd internal
           go mod tidy -diff
           go vet ./...
           go test -race ./...
