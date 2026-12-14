@@ -7,7 +7,7 @@ backup and test restoration regularly.
 
 ## Requirements
 
-Install `sqlite3`, `age`, `tar`, and `sha256sum`. Set `MODERN_SCRIPT_DB`
+Install `sqlite3`, `age`, `tar`, `sha256sum`, and `curl`. Set `MODERN_SCRIPT_DB`
 when the database is not at `/var/lib/modern-script/modern-script.db`.
 
 ## Create a backup
