@@ -9,7 +9,7 @@ arbitrary arguments, or caller-selected managed roots.
 
 1. Create a dedicated unprivileged API account and a dedicated group shared with
    the helper socket. Record the API account's numeric UID and shared group's GID.
-2. Create the shared group `modern-script-api` and add only the unprivileged API account to it. The API systemd unit must use this as its primary group and `StateDirectoryMode=0750`; the helper runs as UID 0 with this group so it can traverse the API state directory without DAC override. Create `/var/lib/modern-script/managed` as root:modern-script-api mode 0750. All nested directories must be root:modern-script-api mode 0750; managed files must be root:modern-script-api mode 0640. The helper rejects a root or parent directory with incorrect ownership, missing group read/execute, or group/world write access.
+2. Create the shared group `modern-script-api` and add only the unprivileged API account to it. The API systemd unit must use this as its primary group and `StateDirectoryMode=0750`; the helper runs as UID 0 with this group so it can traverse the API state directory without DAC override. Create `/var/lib/modern-script-managed` as root:modern-script-api mode 0750. All nested directories must be root:modern-script-api mode 0750; managed files must be root:modern-script-api mode 0640. The helper rejects a root or parent directory with incorrect ownership, missing group read/execute, or group/world write access.
 3. Install the helper binary as root:root mode 0755 at
    `/usr/local/libexec/modern-script-helper`.
 4. Edit `deployment/modern-script-helper.service`: replace the example API UID
