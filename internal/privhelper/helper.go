@@ -74,9 +74,18 @@ func atomicReplace(parent int,name string,b []byte,exists bool,allowedGID int)er
 }
 func(s *Server)Serve(ctx context.Context)error{
 	root,err:=rootFD(s.Root,s.AllowedGID);if err!=nil{return fmt.Errorf("validate privileged managed root: %w",err)};defer unix.Close(root)
-	if err=os.MkdirAll(filepath.Dir(s.Socket),0750);err!=nil{return err}
-	_ = os.Remove(s.Socket)
-	addr:=&net.UnixAddr{Name:s.Socket,Net:"unix"};ln,err:=net.ListenUnix("unix",addr);if err!=nil{return err};defer func(){ln.Close();os.Remove(s.Socket)}()
+	socketDir:=filepath.Dir(s.Socket)
+	dirfd,err:=unix.Open(socketDir,unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC|unix.O_NOFOLLOW,0);if err!=nil{return fmt.Errorf("open helper socket directory: %w",err)}
+	var dst unix.Stat_t
+	if err=unix.Fstat(dirfd,&dst);err!=nil{unix.Close(dirfd);return err}
+	_ = unix.Close(dirfd)
+	if dst.Uid!=0||int(dst.Gid)!=s.AllowedGID||dst.Mode&0022!=0||dst.Mode&0040==0||dst.Mode&0010==0||dst.Mode&0007!=0{return fmt.Errorf("helper socket directory ownership or permissions rejected")}
+	var old unix.Stat_t
+	if err=unix.Lstat(s.Socket,&old);err==nil{
+		if old.Mode&unix.S_IFMT!=unix.S_IFSOCK||old.Uid!=0{return fmt.Errorf("refusing to remove unexpected existing helper socket path")}
+		if err=unix.Unlink(s.Socket);err!=nil{return err}
+	}else if err!=unix.ENOENT{return err}
+	addr:=&net.UnixAddr{Name:s.Socket,Net:"unix"};ln,err:=net.ListenUnix("unix",addr);if err!=nil{return err};defer func(){ln.Close();_ = os.Remove(s.Socket)}()
 	if err=os.Chown(s.Socket,0,s.AllowedGID);err!=nil{return err};if err=os.Chmod(s.Socket,0660);err!=nil{return err}
 	for{_ = ln.SetDeadline(time.Now().Add(time.Second));conn,err:=ln.AcceptUnix();if err!=nil{if ne,ok:=err.(net.Error);ok&&ne.Timeout(){select{case<-ctx.Done():return nil;default:continue}};return err};go s.handle(conn,root)}
 }
