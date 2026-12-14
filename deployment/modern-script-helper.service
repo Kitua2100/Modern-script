@@ -8,7 +8,7 @@ Type=simple
 User=root
 Group=modern-script-api
 UMask=0077
-ExecStart=/usr/local/libexec/modern-script-helper --socket /run/modern-script/helper.sock --root /var/lib/modern-script/managed --allowed-uid 991 --allowed-gid 991
+ExecStart=/usr/local/libexec/modern-script-helper --socket /run/modern-script/helper.sock --root /var/lib/modern-script-managed --allowed-uid 991 --allowed-gid 991
 RuntimeDirectory=modern-script
 RuntimeDirectoryMode=0750
 RuntimeDirectoryGroup=modern-script-api
@@ -25,7 +25,7 @@ MemoryDenyWriteExecute=true
 RestrictAddressFamilies=AF_UNIX
 CapabilityBoundingSet=CAP_CHOWN
 AmbientCapabilities=CAP_CHOWN
-ReadWritePaths=/run/modern-script /var/lib/modern-script/managed
+ReadWritePaths=/run/modern-script /var/lib/modern-script-managed
 
 [Install]
 WantedBy=multi-user.target
