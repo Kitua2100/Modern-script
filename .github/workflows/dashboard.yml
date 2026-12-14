@@ -16,10 +16,8 @@ jobs:
       run:
         working-directory: web
     steps:
-      - name: Check out source
-        uses: actions/checkout@v5
-      - name: Set up Node.js
-        uses: actions/setup-node@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
           cache: npm
@@ -28,5 +26,9 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Build and type-check dashboard
         run: npm run build
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Run role and MFA browser tests
+        run: npm run test:e2e
       - name: Audit installed dependency tree
         run: npm audit --audit-level=high
