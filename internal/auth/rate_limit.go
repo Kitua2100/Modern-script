@@ -2,6 +2,7 @@ package auth
 
 import (
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"net"
 	"net/http"
@@ -35,10 +36,16 @@ func(l *LoginLimiter)Allow(r *http.Request)bool{
 		tx,err:=l.store.DB.BeginTx(r.Context(),nil);if err!=nil{return false};defer tx.Rollback()
 		var started,attempts,blocked int64
 		err=tx.QueryRowContext(r.Context(),"SELECT window_started,attempts,blocked_until FROM login_rate_limits WHERE bucket_key=?",key).Scan(&started,&attempts,&blocked)
-		if err!=nil{
+		if err==sql.ErrNoRows{
+			var count int
+			if err=tx.QueryRowContext(r.Context(),"SELECT count(*) FROM login_rate_limits").Scan(&count);err!=nil{return false}
+			if count>=10000{
+				if _,err=tx.ExecContext(r.Context(),"DELETE FROM login_rate_limits WHERE bucket_key IN (SELECT bucket_key FROM login_rate_limits ORDER BY updated_at ASC LIMIT 1000)");err!=nil{return false}
+			}
 			if _,err=tx.ExecContext(r.Context(),"INSERT INTO login_rate_limits(bucket_key,window_started,attempts,blocked_until) VALUES(?,?,1,0)",key,now.Unix());err!=nil{return false}
 			return tx.Commit()==nil
 		}
+		if err!=nil{return false}
 		if now.Unix()<blocked{return false}
 		if now.Unix()-started>int64(l.window.Seconds()){started=now.Unix();attempts=0;blocked=0}
 		attempts++
