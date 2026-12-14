@@ -30,7 +30,7 @@ func main(){
 	if root!=""{engine=&operations.Engine{Store:db,Root:root}}
 	secure:=strings.ToLower(os.Getenv("MODERN_SCRIPT_COOKIE_SECURE"))!="false"
 	requireMFA:=strings.ToLower(os.Getenv("MODERN_SCRIPT_REQUIRE_MFA"))!="false"
-	handler:=httpapi.NewServer(httpapi.Config{Auth:service,Operations:engine,LoginLimiter:auth.NewLoginLimiter(),SecureCookies:secure,RequireMFA:requireMFA}).Handler()
+	handler:=httpapi.NewServer(httpapi.Config{Auth:service,Operations:engine,LoginLimiter:auth.NewLoginLimiter(db),SecureCookies:secure,RequireMFA:requireMFA}).Handler()
 	addr:=os.Getenv("MODERN_SCRIPT_API_ADDR");if addr==""{addr="127.0.0.1:8788"}
 	listener,err:=net.Listen("tcp",addr);if err!=nil{logger.Error("API listener failed","error",err);os.Exit(1)}
 	server:=&http.Server{Handler:handler,ReadHeaderTimeout:5*time.Second,ReadTimeout:10*time.Second,WriteTimeout:20*time.Second,IdleTimeout:60*time.Second,MaxHeaderBytes:16*1024}
