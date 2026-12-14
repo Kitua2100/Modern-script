@@ -27,7 +27,7 @@ type Request struct {
 	Content []byte `json:"content,omitempty"`
 }
 type Response struct { OK bool `json:"ok"`; Error string `json:"error,omitempty"` }
-type Server struct { Socket,Root string; AllowedUID uint32 }
+type Server struct { Socket,Root string; AllowedUID uint32; AllowedGID int }
 
 func cleanPath(p string)error{
 	if p==""||filepath.IsAbs(p)||strings.Contains(p,"\\")||strings.ContainsRune(p,0)||filepath.Clean(p)!=p{return fmt.Errorf("invalid relative path")}
@@ -70,7 +70,7 @@ func(s *Server)Serve(ctx context.Context)error{
 	if err=os.MkdirAll(filepath.Dir(s.Socket),0750);err!=nil{return err}
 	_ = os.Remove(s.Socket)
 	addr:=&net.UnixAddr{Name:s.Socket,Net:"unix"};ln,err:=net.ListenUnix("unix",addr);if err!=nil{return err};defer func(){ln.Close();os.Remove(s.Socket)}()
-	if err=os.Chmod(s.Socket,0660);err!=nil{return err}
+	if err=os.Chown(s.Socket,0,s.AllowedGID);err!=nil{return err};if err=os.Chmod(s.Socket,0660);err!=nil{return err}
 	for{_ = ln.SetDeadline(time.Now().Add(time.Second));conn,err:=ln.AcceptUnix();if err!=nil{if ne,ok:=err.(net.Error);ok&&ne.Timeout(){select{case<-ctx.Done():return nil;default:continue}};return err};go s.handle(conn,root)}
 }
 func(s *Server)handle(c *net.UnixConn,root int){
