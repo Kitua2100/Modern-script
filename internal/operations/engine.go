@@ -13,12 +13,13 @@ import (
 	"strings"
 
 	"github.com/Kitua2100/Modern-script/internal/store"
+	"github.com/Kitua2100/Modern-script/internal/privhelper"
 	"golang.org/x/sys/unix"
 )
 
 type Request struct { Type, Path string; Content []byte; ExpectedPath string; ExpectedCurrentSHA256, ExpectedProposedSHA256 string }
 type Plan struct { Type string `json:"type"`; Path string `json:"path"`; Exists bool `json:"exists"`; CurrentSHA256 string `json:"current_sha256"`; ProposedSHA256 string `json:"proposed_sha256"`; Bytes int `json:"bytes"` }
-type Engine struct { Store *store.Store; Root string }
+type Engine struct { Store *store.Store; Root string; HelperSocket string }
 
 func digest(b []byte)string{x:=sha256.Sum256(b);return hex.EncodeToString(x[:])}
 func randomID()(string,error){b:=make([]byte,16);if _,e:=rand.Read(b);e!=nil{return "",e};return hex.EncodeToString(b),nil}
@@ -89,7 +90,8 @@ func(e *Engine)Apply(ctx context.Context,actor int64,r Request,confirmed bool)(s
 	if digest(before)!=r.ExpectedCurrentSHA256||exists!=p.Exists{return "",fmt.Errorf("target changed since dry-run")}
 	id,err:=randomID();if err!=nil{return "",err};jid,err:=randomID();if err!=nil{return "",err}
 	if err=journalInsert(ctx,e.Store,jid,actor,id,"apply",r.Path,before,exists,r.Content,true);err!=nil{return "",err}
-	if err=writeAtomic(parent,name,r.Content,exists);err!=nil{_,_=e.Store.DB.ExecContext(ctx,"UPDATE operation_journal SET state='aborted',completed_at=CURRENT_TIMESTAMP WHERE id=? AND state='prepared'",jid);return "",err}
+	if e.HelperSocket!=""{err=privhelper.Apply(ctx,e.HelperSocket,privhelper.Request{Version:1,Action:"replace",Path:r.Path,ExpectedExists:exists,ExpectedSHA256:digest(before),Content:r.Content})}else{err=writeAtomic(parent,name,r.Content,exists)}
+	if err!=nil{_,_=e.Store.DB.ExecContext(ctx,"UPDATE operation_journal SET state='aborted',completed_at=CURRENT_TIMESTAMP WHERE id=? AND state='prepared'",jid);return "",err}
 	tx,err:=e.Store.DB.BeginTx(ctx,nil);if err!=nil{return "",fmt.Errorf("file replaced; durable journal %s requires recovery: %w",jid,err)}
 	defer tx.Rollback()
 	_,err=tx.ExecContext(ctx,`INSERT INTO operation_runs(id,actor_id,operation_type,target_path,before_content,before_exists,after_sha256,state) VALUES(?,?,?,?,?,?,?,'applied')`,id,actor,r.Type,r.Path,before,p.Exists,digest(r.Content))
@@ -107,7 +109,10 @@ func(e *Engine)Rollback(ctx context.Context,actor int64,id string)error{
 	current,found,err:=readAt(parent,name);if err!=nil{return err};if !found||digest(current)!=after{return fmt.Errorf("rollback refused: target changed after operation")}
 	jid,err:=randomID();if err!=nil{return err}
 	if err=journalInsert(ctx,e.Store,jid,actor,id,"rollback",path,current,true,before,exists!=0);err!=nil{return err}
-	if exists!=0{err=writeAtomic(parent,name,before,true)}else{err=unix.Unlinkat(parent,name,0);if err==nil{err=unix.Fsync(parent)}}
+	if e.HelperSocket!=""{
+		action:="delete";if exists!=0{action="replace"}
+		err=privhelper.Apply(ctx,e.HelperSocket,privhelper.Request{Version:1,Action:action,Path:path,ExpectedExists:true,ExpectedSHA256:digest(current),Content:before})
+	}else if exists!=0{err=writeAtomic(parent,name,before,true)}else{err=unix.Unlinkat(parent,name,0);if err==nil{err=unix.Fsync(parent)}}
 	if err!=nil{_,_=e.Store.DB.ExecContext(ctx,"UPDATE operation_journal SET state='aborted',completed_at=CURRENT_TIMESTAMP WHERE id=? AND state='prepared'",jid);return err}
 	tx,err:=e.Store.DB.BeginTx(ctx,nil);if err!=nil{return fmt.Errorf("rollback applied; journal %s requires recovery: %w",jid,err)};defer tx.Rollback()
 	_,err=tx.ExecContext(ctx,"UPDATE operation_runs SET state='rolled_back',rolled_back_at=CURRENT_TIMESTAMP WHERE id=? AND actor_id=? AND state='applied'",id,actor)
