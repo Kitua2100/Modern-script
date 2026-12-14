@@ -17,9 +17,14 @@ rollback="$DATA_DIR/.restore-rollback-$(date -u +%Y%m%dT%H%M%SZ)"
 trap 'rm -rf "$tmp"' EXIT
 age -d -o "$tmp/payload.tar.gz" "$BACKUP"
 mkdir "$tmp/extracted"
-tar -tzf "$tmp/payload.tar.gz" | while IFS= read -r entry; do
-  case "$entry" in /*|../*|*/../*|..|*/..) echo "Unsafe archive path: $entry" >&2; exit 1;; esac
+mapfile -t entries < <(tar -tzf "$tmp/payload.tar.gz")
+[[ "${#entries[@]}" -eq 3 ]] || { echo "Unexpected backup archive contents." >&2; exit 1; }
+for entry in "${entries[@]}"; do
+  case "$entry" in modern-script.db|mfa.key|SHA256SUMS) ;; *) echo "Unexpected archive member: $entry" >&2; exit 1;; esac
 done
+while IFS= read -r line; do
+  [[ "${line:0:1}" == "-" ]] || { echo "Backup archive contains a non-regular member." >&2; exit 1; }
+done < <(tar -tvzf "$tmp/payload.tar.gz")
 tar --no-same-owner --no-same-permissions -xzf "$tmp/payload.tar.gz" -C "$tmp/extracted"
 cd "$tmp/extracted"
 sha256sum -c SHA256SUMS
