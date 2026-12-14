@@ -20,6 +20,7 @@ func testEngine(t *testing.T)(*Engine,int64){
 }
 func TestPlanApplyRollback(t *testing.T){
 	eng,actor:=testEngine(t)
+	if err:=os.Mkdir(filepath.Join(eng.Root,"cfg"),0700);err!=nil{t.Fatal(err)}
 	r:=Request{Type:"managed-file.replace",Path:"cfg/test.conf",Content:[]byte("new")}
 	p,err:=eng.Plan(context.Background(),r);if err!=nil||p.Exists{t.Fatalf("plan=%+v err=%v",p,err)}
 	r.ExpectedPath=p.Path;r.ExpectedCurrentSHA256=p.CurrentSHA256;r.ExpectedProposedSHA256=p.ProposedSHA256
@@ -63,4 +64,38 @@ func TestApplyRejectsContentChangedAfterPlan(t *testing.T){
 	r.Content=[]byte("different content after review")
 	if _,err=eng.Apply(context.Background(),actor,r,true);err==nil{t.Fatal("unreviewed content was applied")}
 	if _,err=os.Stat(filepath.Join(eng.Root,"new.conf"));!os.IsNotExist(err){t.Fatalf("file was created despite stale proposed hash: %v",err)}
+}
+
+func TestRejectSymlinkParentAndTarget(t *testing.T){
+	eng,_:=testEngine(t)
+	outside:=t.TempDir()
+	if err:=os.WriteFile(filepath.Join(outside,"secret"),[]byte("keep"),0600);err!=nil{t.Fatal(err)}
+	if err:=os.Symlink(outside,filepath.Join(eng.Root,"linked"));err!=nil{t.Fatal(err)}
+	if _,err:=eng.Plan(context.Background(),Request{Type:"managed-file.replace",Path:"linked/secret",Content:[]byte("bad")});err==nil{t.Fatal("symlink parent accepted")}
+	if err:=os.Symlink(filepath.Join(outside,"secret"),filepath.Join(eng.Root,"target"));err!=nil{t.Fatal(err)}
+	if _,err:=eng.Plan(context.Background(),Request{Type:"managed-file.replace",Path:"target",Content:[]byte("bad")});err==nil{t.Fatal("symlink target accepted")}
+	b,err:=os.ReadFile(filepath.Join(outside,"secret"));if err!=nil||string(b)!="keep"{t.Fatalf("outside file changed: %q %v",b,err)}
+}
+func TestRecoverCompletesPreparedApplyAfterCrash(t *testing.T){
+	eng,actor:=testEngine(t)
+	id,_:=randomID();jid,_:=randomID();ctx:=context.Background()
+	before:=[]byte("old");intended:=[]byte("new")
+	if err:=os.WriteFile(filepath.Join(eng.Root,"config"),before,0600);err!=nil{t.Fatal(err)}
+	if err:=journalInsert(ctx,eng.Store,jid,actor,id,"apply","config",before,true,intended,true);err!=nil{t.Fatal(err)}
+	if err:=os.WriteFile(filepath.Join(eng.Root,"config"),intended,0600);err!=nil{t.Fatal(err)}
+	if err:=eng.Recover(ctx);err!=nil{t.Fatal(err)}
+	var state string
+	if err:=eng.Store.DB.QueryRow("SELECT state FROM operation_runs WHERE id=?",id).Scan(&state);err!=nil{t.Fatal(err)}
+	if state!="applied"{t.Fatalf("recovered operation state=%q",state)}
+	if err:=eng.Store.DB.QueryRow("SELECT state FROM operation_journal WHERE id=?",jid).Scan(&state);err!=nil{t.Fatal(err)}
+	if state!="committed"{t.Fatalf("journal state=%q",state)}
+}
+func TestRecoverQuarantinesAmbiguousTarget(t *testing.T){
+	eng,actor:=testEngine(t);id,_:=randomID();jid,_:=randomID();ctx:=context.Background()
+	if err:=journalInsert(ctx,eng.Store,jid,actor,id,"apply","ambiguous",[]byte("before"),true,[]byte("after"),true);err!=nil{t.Fatal(err)}
+	if err:=os.WriteFile(filepath.Join(eng.Root,"ambiguous"),[]byte("unexpected"),0600);err!=nil{t.Fatal(err)}
+	if err:=eng.Recover(ctx);err==nil{t.Fatal("ambiguous journal was silently accepted")}
+	var state string
+	if err:=eng.Store.DB.QueryRow("SELECT state FROM operation_journal WHERE id=?",jid).Scan(&state);err!=nil{t.Fatal(err)}
+	if state!="recovery_required"{t.Fatalf("journal state=%q",state)}
 }
