@@ -25,7 +25,7 @@ async function mockAPI(page: Page, role: "administrator" | "operator" | "viewer"
       await route.fulfill({ json: { administrators: [] } });
       return;
     }
-    if (path === "/api/v1/audit?limit=50") {
+    if (path === "/api/v1/audit" && url.search === "?limit=50") {
       await route.fulfill({ json: { events: [] } });
       return;
     }
