@@ -94,7 +94,7 @@ func(s *Server)handle(c *net.UnixConn,root int){
 	raw,err:=c.SyscallConn();if err!=nil{return};var cred *unix.Ucred
 	if err=raw.Control(func(fd uintptr){cred,err=unix.GetsockoptUcred(int(fd),unix.SOL_SOCKET,unix.SO_PEERCRED)});err!=nil||cred==nil||cred.Uid!=s.AllowedUID||int(cred.Gid)!=s.AllowedGID{_ = json.NewEncoder(c).Encode(Response{Error:"peer credentials rejected"});return}
 	_ = c.SetDeadline(time.Now().Add(5*time.Second))
-	reader:=bufio.NewReader(io.LimitReader(c,MaxContent+8192));dec:=json.NewDecoder(reader);dec.DisallowUnknownFields()
+	reader:=bufio.NewReader(io.LimitReader(c,MaxContent*2+8192));dec:=json.NewDecoder(reader);dec.DisallowUnknownFields()
 	var req Request
 	if err=dec.Decode(&req);err!=nil{_ = json.NewEncoder(c).Encode(Response{Error:"invalid request"});return}
 	var extra any;if err=dec.Decode(&extra);err!=io.EOF{_ = json.NewEncoder(c).Encode(Response{Error:"one request only"});return}
