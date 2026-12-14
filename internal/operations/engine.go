@@ -147,10 +147,15 @@ func(e *Engine)Recover(ctx context.Context)error{
 				res,er=tx.ExecContext(ctx,"UPDATE operation_runs SET state='rolled_back',rolled_back_at=CURRENT_TIMESTAMP WHERE id=? AND state='applied'",x.op)
 				if er==nil{var n int64;n,er=res.RowsAffected();if er==nil&&n!=1{er=fmt.Errorf("rollback journal references an operation that is not applied")}}
 			}
+			if er==nil{_,er=tx.ExecContext(ctx,"INSERT INTO audit_events(actor_id,event_type,target,outcome) VALUES(?,?,?,'recovered')",x.actor,"operation.recovered_"+x.kind,x.path)}
 			if er==nil{_,er=tx.ExecContext(ctx,"UPDATE operation_journal SET state='committed',completed_at=CURRENT_TIMESTAMP WHERE id=?",x.id)}
 			if er==nil{er=tx.Commit()}else{_ = tx.Rollback()};if er!=nil{return er}
 		}else if matchesBefore{
-			if _,err=e.Store.DB.ExecContext(ctx,"UPDATE operation_journal SET state='aborted',completed_at=CURRENT_TIMESTAMP WHERE id=?",x.id);err!=nil{return err}
+			tx,er:=e.Store.DB.BeginTx(ctx,nil);if er!=nil{return er}
+			_,er=tx.ExecContext(ctx,"INSERT INTO audit_events(actor_id,event_type,target,outcome) VALUES(?,'operation.recovery_aborted',?,'aborted')",x.actor,x.path)
+			if er==nil{_,er=tx.ExecContext(ctx,"UPDATE operation_journal SET state='aborted',completed_at=CURRENT_TIMESTAMP WHERE id=?",x.id)}
+			if er==nil{er=tx.Commit()}else{_ = tx.Rollback()}
+			if er!=nil{return er}
 		}else{
 			_,_=e.Store.DB.ExecContext(ctx,"UPDATE operation_journal SET state='recovery_required' WHERE id=?",x.id)
 			return fmt.Errorf("journal %s target matches neither before nor intended content; manual recovery required",x.id)
