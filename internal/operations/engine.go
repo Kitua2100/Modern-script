@@ -91,7 +91,7 @@ func(e *Engine)Apply(ctx context.Context,actor int64,r Request,confirmed bool)(s
 	id,err:=randomID();if err!=nil{return "",err};jid,err:=randomID();if err!=nil{return "",err}
 	if err=journalInsert(ctx,e.Store,jid,actor,id,"apply",r.Path,before,exists,r.Content,true);err!=nil{return "",err}
 	if e.HelperSocket!=""{err=privhelper.Apply(ctx,e.HelperSocket,privhelper.Request{Version:1,Action:"replace",Path:r.Path,ExpectedExists:exists,ExpectedSHA256:digest(before),Content:r.Content})}else{err=writeAtomic(parent,name,r.Content,exists)}
-	if err!=nil{_,_=e.Store.DB.ExecContext(ctx,"UPDATE operation_journal SET state='aborted',completed_at=CURRENT_TIMESTAMP WHERE id=? AND state='prepared'",jid);return "",err}
+	if err!=nil{return "",fmt.Errorf("operation result may be uncertain; journal %s will be reconciled on restart: %w",jid,err)}
 	tx,err:=e.Store.DB.BeginTx(ctx,nil);if err!=nil{return "",fmt.Errorf("file replaced; durable journal %s requires recovery: %w",jid,err)}
 	defer tx.Rollback()
 	_,err=tx.ExecContext(ctx,`INSERT INTO operation_runs(id,actor_id,operation_type,target_path,before_content,before_exists,after_sha256,state) VALUES(?,?,?,?,?,?,?,'applied')`,id,actor,r.Type,r.Path,before,p.Exists,digest(r.Content))
@@ -113,7 +113,7 @@ func(e *Engine)Rollback(ctx context.Context,actor int64,id string)error{
 		action:="delete";if exists!=0{action="replace"}
 		err=privhelper.Apply(ctx,e.HelperSocket,privhelper.Request{Version:1,Action:action,Path:path,ExpectedExists:true,ExpectedSHA256:digest(current),Content:before})
 	}else if exists!=0{err=writeAtomic(parent,name,before,true)}else{err=unix.Unlinkat(parent,name,0);if err==nil{err=unix.Fsync(parent)}}
-	if err!=nil{_,_=e.Store.DB.ExecContext(ctx,"UPDATE operation_journal SET state='aborted',completed_at=CURRENT_TIMESTAMP WHERE id=? AND state='prepared'",jid);return err}
+	if err!=nil{return fmt.Errorf("rollback result may be uncertain; journal %s will be reconciled on restart: %w",jid,err)}
 	tx,err:=e.Store.DB.BeginTx(ctx,nil);if err!=nil{return fmt.Errorf("rollback applied; journal %s requires recovery: %w",jid,err)};defer tx.Rollback()
 	_,err=tx.ExecContext(ctx,"UPDATE operation_runs SET state='rolled_back',rolled_back_at=CURRENT_TIMESTAMP WHERE id=? AND actor_id=? AND state='applied'",id,actor)
 	if err==nil{_,err=tx.ExecContext(ctx,"UPDATE operation_journal SET state='committed',completed_at=CURRENT_TIMESTAMP WHERE id=? AND state='prepared'",jid)}
