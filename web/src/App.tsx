@@ -133,7 +133,7 @@ export default function App() {
   return <div className="app-shell">
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark small">MS</span><div><strong>Modern Script</strong><small>CONTROL PLANE</small></div></div>
-      <nav><a href="#overview" className="active">Overview</a><a href="#operations">Operations</a>{isAdmin && session.mfa_enabled && <><a href="#security">Security</a><a href="#administrators">Administrators</a><a href="#audit">Audit trail</a></>}</nav>
+      <nav><a href="#overview" className="active">Overview</a><a href="#operations">Operations</a><a href="#security">Security</a>{isAdmin && session.mfa_enabled && <><a href="#administrators">Administrators</a><a href="#audit">Audit trail</a></>}</nav>
       <div className="side-foot"><span className="online-dot" /> Local management API</div>
     </aside>
     <main className="main">
@@ -156,9 +156,9 @@ export default function App() {
         </form>
         {plan && <div className="plan">
           <h3>Review proposed change</h3><dl><dt>Target</dt><dd>{plan.path}</dd><dt>Existing file</dt><dd>{plan.exists ? "Yes" : "No"}</dd><dt>Current SHA-256</dt><dd className="hash">{plan.current_sha256}</dd><dt>Proposed SHA-256</dt><dd className="hash">{plan.proposed_sha256}</dd><dt>New size</dt><dd>{plan.bytes.toLocaleString()} bytes</dd></dl>
-          <div className="actions"><button className="primary" onClick={applyPlan}>Confirm and apply</button><button className="secondary" onClick={() => setPlan(null)}>Cancel</button></div>
+          <div className="actions">{(session.administrator.role === "administrator" || session.administrator.role === "operator") && <button className="primary" onClick={applyPlan}>Confirm and apply</button>}<button className="secondary" onClick={() => setPlan(null)}>Cancel</button></div>
         </div>}
-        {operationId && <div className="rollback"><div><b>Last operation</b><small className="hash">{operationId}</small></div><button className="danger" onClick={rollback}>Rollback</button></div>}
+        {operationId && <div className="rollback"><div><b>Last operation</b><small className="hash">{operationId}</small></div>{(session.administrator.role === "administrator" || session.administrator.role === "operator") && <button className="danger" onClick={rollback}>Rollback</button>}</div>}
       </section>
       <section id="security" className="panel">
         <div className="section-head"><div><p className="eyebrow">ACCOUNT PROTECTION</p><h2>Multi-factor authentication</h2></div><span className={session.mfa_enabled ? "pill good-bg" : "pill warn-bg"}>{session.mfa_enabled ? "Enabled" : "Recommended"}</span></div>
