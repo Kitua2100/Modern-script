@@ -56,8 +56,9 @@ jobs:
             cp "dist/staging/modern-script-helper-linux-$arch" "dist/staging/package-$arch/modern-script-helper"
             cp -R web/dist/. "dist/staging/package-$arch/web/"
             cp deployment/modern-script-helper.service deployment/modern-script-api.service deployment/nginx-modern-script.conf "dist/staging/package-$arch/"
-            mkdir -p "dist/staging/package-$arch/docs"
+            mkdir -p "dist/staging/package-$arch/docs" "dist/staging/package-$arch/scripts"
             cp docs/PRIVILEGED-HELPER-DEPLOYMENT.md docs/BACKUP-RESTORE.md docs/SIGNED-RELEASES.md "dist/staging/package-$arch/docs/"
+            cp scripts/backup-encrypted.sh scripts/restore-encrypted.sh "dist/staging/package-$arch/scripts/"
             tar -C "dist/staging/package-$arch" -czf "dist/modern-script-linux-$arch.tar.gz" .
           done
           (cd dist && sha256sum modern-script-linux-*.tar.gz > checksums.txt)
