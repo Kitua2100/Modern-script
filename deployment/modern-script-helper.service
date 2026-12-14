@@ -1,0 +1,30 @@
+[Unit]
+Description=Modern Script isolated privileged operation helper
+After=local-fs.target
+Before=modern-script-api.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/local/libexec/modern-script-helper --socket /run/modern-script/helper.sock --root /var/lib/modern-script/managed --allowed-uid 991
+RuntimeDirectory=modern-script
+RuntimeDirectoryMode=0750
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadWritePaths=/run/modern-script /var/lib/modern-script/managed
+
+[Install]
+WantedBy=multi-user.target
