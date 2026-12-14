@@ -1,23 +1,24 @@
 [Unit]
 Description=Modern Script unprivileged management API
 Documentation=https://github.com/Kitua2100/Modern-script
-After=network.target
+After=network.target modern-script-helper.service
 Wants=network.target
+Requires=modern-script-helper.service
 
 [Service]
 Type=simple
 User=modern-script
-Group=modern-script
+Group=modern-script-api
 WorkingDirectory=/opt/modern-script
 StateDirectory=modern-script
-StateDirectoryMode=0700
+StateDirectoryMode=0750
 UMask=0077
 Environment=MODERN_SCRIPT_DB=/var/lib/modern-script/modern-script.db
 Environment=MODERN_SCRIPT_API_ADDR=127.0.0.1:8788
 Environment=MODERN_SCRIPT_MANAGED_ROOT=/var/lib/modern-script/managed
+Environment=MODERN_SCRIPT_HELPER_SOCKET=/run/modern-script/helper.sock
 Environment=MODERN_SCRIPT_REQUIRE_MFA=true
 Environment=MODERN_SCRIPT_COOKIE_SECURE=true
-ExecStartPre=/usr/bin/mkdir -p /var/lib/modern-script/managed
 ExecStart=/opt/modern-script/bin/modern-script-api
 Restart=on-failure
 RestartSec=3s
