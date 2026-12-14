@@ -102,3 +102,20 @@ func TestMFAConfirmationCounterCannotBeReplayed(t *testing.T) {
 	if !s.VerifyMFA(ctx,id,next,s.MFAKey){t.Fatal("new TOTP step was rejected")}
 	if s.VerifyMFA(ctx,id,next,s.MFAKey){t.Fatal("same TOTP step was accepted twice")}
 }
+
+func TestConcurrentMFAReplayHasSingleWinner(t *testing.T) {
+	s,id:=newSecurityService(t)
+	ctx:=context.Background()
+	secret,_,err:=s.SetupMFA(ctx,id,"a secure password for modern script 2026",s.MFAKey)
+	if err!=nil{t.Fatal(err)}
+	enrollmentCode,_:=totpCode(secret,time.Now().UTC())
+	if err=s.ConfirmMFA(ctx,id,enrollmentCode,s.MFAKey);err!=nil{t.Fatal(err)}
+	code,_:=totpCode(secret,time.Unix((time.Now().Unix()/30+1)*30,0))
+	start:=make(chan struct{})
+	results:=make(chan bool,2)
+	for i:=0;i<2;i++{go func(){<-start;results<-s.VerifyMFA(ctx,id,code,s.MFAKey)}()}
+	close(start)
+	wins:=0
+	for i:=0;i<2;i++{if <-results{wins++}}
+	if wins!=1{t.Fatalf("accepted same TOTP counter %d times; want exactly one",wins)}
+}
