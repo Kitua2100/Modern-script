@@ -7,8 +7,9 @@ DB_PATH=${MODERN_SCRIPT_DB:-/var/lib/modern-script/modern-script.db}
 DATA_DIR="$(dirname "$DB_PATH")"
 KEY_PATH="$DATA_DIR/mfa.key"
 SERVICE=${MODERN_SCRIPT_API_SERVICE:-modern-script-api.service}
+HEALTH_URL=${MODERN_SCRIPT_API_HEALTH_URL:-http://127.0.0.1:8788/healthz}
 if [[ -z "$BACKUP" || ! -f "$BACKUP" || -L "$BACKUP" ]]; then echo "Usage: $0 /secure/path/backup.age" >&2; exit 2; fi
-for tool in age tar sha256sum sqlite3 systemctl; do command -v "$tool" >/dev/null || { echo "Missing required tool: $tool" >&2; exit 1; }; done
+for tool in age tar sha256sum sqlite3 systemctl curl; do command -v "$tool" >/dev/null || { echo "Missing required tool: $tool" >&2; exit 1; }; done
 [[ $EUID -eq 0 ]] || { echo "Run restore as root (sudo)." >&2; exit 1; }
 [[ -d "$DATA_DIR" && ! -L "$DATA_DIR" ]] || { echo "Database directory must exist and must not be a symlink." >&2; exit 1; }
 
@@ -43,8 +44,15 @@ systemctl stop "$SERVICE"
 rm -f -- "$DB_PATH-wal" "$DB_PATH-shm"
 install -o "$db_owner" -g "$db_group" -m 600 "$tmp/extracted/modern-script.db" "$DB_PATH"
 install -o "$key_owner" -g "$key_group" -m 600 "$tmp/extracted/mfa.key" "$KEY_PATH"
+healthy=0
 if systemctl start "$SERVICE"; then
-  echo "Restore completed. Previous database and MFA key retained at $rollback"
+  for attempt in {1..20}; do
+    if systemctl is-active --quiet "$SERVICE" && curl --fail --silent "$HEALTH_URL" >/dev/null; then healthy=1; break; fi
+    sleep 1
+  done
+fi
+if [[ "$healthy" -eq 1 ]]; then
+  echo "Restore completed and API health check passed. Previous database and MFA key retained at $rollback"
 else
   echo "Service failed after restore; restoring previous database and MFA key." >&2
   systemctl stop "$SERVICE" || true
