@@ -1,81 +1,55 @@
 # Security verification and release gate
 
-Status: active hardening branch; **not approved for production**.
+Status: hardening in progress; **not approved for production**.
 
-This document distinguishes code reviewed on the `security-release-hardening` branch from tests actually executed. A source inspection is not a substitute for a test run or an independent security review.
+This record separates implementation from verified behavior. GitHub Actions currently reports failures for Go, dashboard and shell workflows. The connected GitHub integration does not expose the job steps or downloadable logs, so those failures remain undiagnosed. No OS matrix, browser suite, backup restore, or signed release is claimed as passing.
 
-## Scope reviewed
+## Implemented in the branch
 
-- Authentication and first-administrator bootstrap
-- Argon2id password hashing and policy
-- TOTP MFA enrollment, verification, recovery-code handling and local reset
-- Server-side role authorization
-- Cookie sessions, revocation and password-change invalidation
-- CSRF and same-origin checks
-- Dashboard API usage and role-dependent controls
-- Typed operation planning, apply and rollback
-- Deployment service isolation, data custody and release process
+- First-administrator bootstrap, Argon2id password hashing, opaque hashed sessions, server-side RBAC, CSRF and same-origin checks.
+- TOTP replay prevention using a persisted last-accepted counter and conditional database update.
+- Durable SQLite login throttling shared by API processes using the same database.
+- Linux descriptor-relative managed-file operations using `openat2` with beneath-root and no-symlink resolution.
+- Atomic managed-file replacement using a temporary file, file fsync, rename and parent-directory fsync.
+- Durable operation intent journal for apply and rollback, plus startup reconciliation. Ambiguous outcomes are marked `recovery_required`; the API refuses to start while unresolved journals exist.
+- Separate root-UID helper using a local Unix socket, fixed managed root, caller UID/GID checks, strict bounded protocol, stale-hash checks and fixed replace/delete actions. The API requires the helper when managed operations are enabled.
+- Systemd templates that separate the unprivileged API from the helper. The helper has only CAP_CHOWN and no shell or network listener.
+- Dashboard role-control adjustments and Playwright tests for viewer/operator/administrator visibility and MFA enrollment.
+- Encrypted SQLite plus MFA-key backup and a restore script that verifies checksums/database integrity and retains a rollback copy.
+- CI workflow matrix configured for Ubuntu 22.04/24.04 and Debian 12/13.
+- Tag-triggered keyless Sigstore signing and build-provenance workflow, with verification instructions.
 
-## Findings from source inspection
+## Remaining security and release work
 
-### Controls present
+1. Diagnose all current CI failures. The current connected GitHub integration returns no job steps and job-log downloads fail with BlobNotFound; do not infer that tests passed.
+2. Commit a dashboard npm lockfile and switch CI/release installs to reproducible lockfile-based installs.
+3. Run and pass the full four-distribution matrix, including the root-only helper integration test on a root-capable runner.
+4. Run the dashboard browser suite and add tests for server-side 401/403, CSRF, sign-out, sign-out-all, failed MFA and recovery-code use.
+5. Perform a real isolated-host backup/restore drill, including MFA login after restore and rollback after an intentionally failed service start.
+6. Run a protected test tag, verify Sigstore signature and provenance from a clean machine, and confirm archive hashes.
+7. Validate systemd sandboxing, API/helper UID/GID, socket group access, managed-root ownership and permissions on each target distribution.
+8. Complete administrator break-glass recovery review and session inventory/per-session revocation UI.
+9. Obtain independent security review and perform adversarial race, disk-full, process-kill and helper-crash tests.
 
-- First administrator bootstrap is transactional and closes after the first account.
-- Password hashes use Argon2id; password length is bounded.
-- Browser session tokens are opaque random values; SQLite stores SHA-256 hashes.
-- Session cookies are HttpOnly, SameSite=Strict and Secure in deployment configuration.
-- Mutating browser endpoints require same-origin Origin validation and a double-submit CSRF token.
-- API endpoints enforce permissions server-side; the API defaults to loopback.
-- MFA secrets are encrypted using AES-GCM with a separate local key file.
-- MFA enrollment is required by the production API configuration before management endpoints are available.
-- Recovery codes are represented in the schema and account disable/reset paths clear them.
-- The current typed operation is restricted to a dedicated managed root and does not invoke a shell.
-- Apply requires an explicit confirmation and reviewed current/proposed content hashes. Rollback refuses to overwrite content that no longer matches the applied hash.
+## Helper security boundary
 
-### Issues requiring closure
+The helper intentionally supports only managed-file replace/delete inside one root-owned directory. It accepts no shell command, executable path, package name, service name, arbitrary arguments, or caller-selected root. Package, systemd unit, firewall, user and SSH operations remain disabled. The helper socket is local-only and requires the configured API UID/GID. The API must remain unprivileged.
 
-1. **Operation path race resistance:** the current engine checks path components with Lstat and later opens/renames by pathname. A concurrent local process able to modify the managed root may race those checks. Before any privileged operation is enabled, replace this with descriptor-relative, no-follow path handling (for example Linux openat2 with RESOLVE_BENEATH and RESOLVE_NO_SYMLINKS), and add adversarial race/symlink tests.
-2. **Operation crash consistency:** file replacement and the SQLite operation record are not one atomic transaction. A crash between rename and database commit can leave a changed file without a recoverable operation record. Add a durable intent/journal and startup reconciliation, then test process-kill points.
-3. **Rollback atomicity:** rollback currently writes the prior content directly and updates operation state separately. Use an atomic temporary-file replacement plus a durable rollback intent and reconcile interrupted rollback.
-4. **Rate limiting:** the current login limiter is in-memory and per-process. It is not sufficient for multi-process or multi-instance deployments. Add a durable shared limiter and test restart/multi-instance behavior before release.
-5. **MFA replay resistance:** verify that a TOTP time-step cannot be replayed for repeated high-risk actions; persist the last accepted time-step transactionally.
-6. **Key custody:** test owner, mode, symlink and backup/restore behavior for the MFA key and SQLite database. A backup missing either is not a valid recovery backup.
-7. **Dashboard permission alignment:** the dashboard previously displayed apply/rollback controls to viewers and hid the Security navigation needed for initial MFA enrollment. This branch now hides apply/rollback controls from viewers and makes Security reachable to every signed-in role. The API remains the authority; add browser tests for viewer/operator/administrator.
-8. **Session visibility:** add a session inventory and per-session revocation interface, and verify that password changes, disablement and local reset invalidate every active session.
-9. **Administrator recovery:** exercise the local-console reset path, verify that it revokes sessions and clears MFA/recovery material, and document a controlled break-glass procedure with audit evidence.
-10. **Security response and headers:** review proxy trust, forwarded headers, CSP and cookie behavior against the actual HTTPS reverse proxy configuration.
+The managed root must be outside the API-writable database state directory, owned by root and the shared API group, mode 0750. Nested directories use the same ownership/mode; files are root:API-group mode 0640 so the API can read but cannot mutate them. Host-specific numeric UID/GID values must match the systemd templates.
 
-## Privileged helper: mandatory design constraints
+## Required test matrix
 
-Do not grant the web API root, sudo, a shell, or a generic command endpoint.
+- Authentication and bootstrap race; session expiry/revocation; password change and disabled account.
+- MFA enrollment, invalid code, replay, recovery-code one-time use, disable/reset and key loss.
+- Every role against every protected endpoint, including denied access and CSRF failures.
+- Path traversal, symlink, special file, stale plan, concurrent replacement, disk-full and file permission failures.
+- Apply/rollback crash points before and after file fsync, rename, journal commit and audit write.
+- Helper wrong UID/GID, malformed/oversized request, unknown action, stale hash, symlink, daemon restart and timeout.
+- Dashboard role visibility, MFA enrollment, 401/403, CSRF and session lifecycle.
+- Ubuntu 22.04, Ubuntu 24.04, Debian 12 and Debian 13; Go vet, race tests, browser tests and systemd unit validation.
+- Backup restore with matching MFA key, database integrity, successful MFA login and restore rollback.
+- Signed release verification and provenance on a clean machine.
 
-The privileged component must be a separate, minimal Linux service with these properties:
+## Release decision
 
-- A root-owned executable and root-owned, non-writable configuration/catalogue.
-- A Unix-domain socket with restrictive filesystem permissions and peer-credential validation; accept requests only from the dedicated Modern Script service UID.
-- A versioned, strictly decoded JSON protocol with a small fixed operation enum. Unknown fields, operations, arguments and oversized requests fail closed.
-- No user-provided executable, shell fragment, environment variable, path, unit name, package repository or arbitrary command-line flag.
-- Each operation maps to a fixed executable and fixed argument template. Validate package identifiers and service identifiers against a root-owned allowlist.
-- Separate plan and apply requests. Apply must reference a short-lived, single-use server-side plan and its immutable digest; the helper independently validates the plan.
-- Explicit operation-specific authorization, audit identity, timeout, output bounds and rate limits.
-- systemd sandboxing, private temporary directory, restricted address families, no writable application code, and only the minimum capabilities required.
-- No network listener. The API talks to the helper over the local socket only.
-- Failure, timeout, daemon restart and partial execution must be observable and recoverable. Never claim rollback for an action that cannot be reversed.
-
-Initial privileged scope should be deliberately narrow: package state inspection and a fixed allowlisted package install/remove workflow, plus status/restart for explicitly allowlisted systemd units. Firewall, users, SSH, arbitrary configuration paths and arbitrary service management remain disabled until separately threat-modelled and tested.
-
-## Required automated test matrix
-
-- Authentication: unknown user, wrong password, disabled account, bootstrap race, password policy, session expiry and revocation.
-- MFA: setup, confirmation, invalid/expired code, replay, recovery code one-time use, recovery regeneration, disable, reset and key loss.
-- RBAC: every role against every protected endpoint; assert both allowed and denied cases.
-- CSRF: absent, invalid, cross-origin, malformed Origin, proxy HTTPS and cookie attributes.
-- Admin recovery: reset only through local CLI; sessions revoked; MFA and recovery codes cleared; audit record retained.
-- Operations: dry-run has no side effects; successful apply; stale plan; changed content; traversal; symlink; special file; concurrent path swap; disk-full/write failure; process crash at every persistence boundary; rollback; repeated rollback; external modification.
-- Helper: wrong peer UID, malformed/oversized protocol, unknown operation, disallowed package/unit, argument injection, timeout, daemon crash, audit failure and partial package-manager failure.
-- Dashboard: unauthenticated redirect/state, MFA enrollment, viewer/operator/admin visibility, server-side 401/403, CSRF, sign-out and sign-out-all.
-- Release: clean build, Go race tests, vet, frontend typecheck/build, dependency and secret scans, signed provenance, backup/restore drill and disposable Ubuntu/Debian VM matrix.
-
-## Release blockers
-
-Production release is blocked until all issues above are closed, CI is green, the helper receives an independent security review, backup restoration is demonstrated, and signed release artifacts can be verified. No production credentials or SSH keys belong in CI.
+Do not merge, create a production version tag, or deploy until CI is green, the four-OS matrix and browser suite pass, the helper and systemd boundary are reviewed, an isolated restore drill succeeds, and a signed test release verifies. No production server has been changed by this branch.
