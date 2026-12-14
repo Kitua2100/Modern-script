@@ -15,7 +15,7 @@ StateDirectoryMode=0750
 UMask=0077
 Environment=MODERN_SCRIPT_DB=/var/lib/modern-script/modern-script.db
 Environment=MODERN_SCRIPT_API_ADDR=127.0.0.1:8788
-Environment=MODERN_SCRIPT_MANAGED_ROOT=/var/lib/modern-script/managed
+Environment=MODERN_SCRIPT_MANAGED_ROOT=/var/lib/modern-script-managed
 Environment=MODERN_SCRIPT_HELPER_SOCKET=/run/modern-script/helper.sock
 Environment=MODERN_SCRIPT_REQUIRE_MFA=true
 Environment=MODERN_SCRIPT_COOKIE_SECURE=true
