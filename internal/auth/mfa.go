@@ -37,7 +37,7 @@ func totpCode(secret string,at time.Time)(string,error){raw,err:=base32.StdEncod
 func matchingTOTPStep(secret,code string,now time.Time)(int64,bool){
 	if len(code)!=6{return 0,false}
 	current:=now.Unix()/30
-	for d:=int64(-1);d<=1;d++{
+	for d:=int64(1);d>=-1;d--{
 		step:=current+d;if step<0{continue}
 		want,err:=totpCode(secret,time.Unix(step*30,0).UTC())
 		if err==nil&&hmac.Equal([]byte(want),[]byte(code)){return step,true}
