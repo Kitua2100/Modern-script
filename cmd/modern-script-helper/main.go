@@ -6,7 +6,6 @@ import (
 	"log"
 	"os"
 	"os/signal"
-	"strconv"
 	"syscall"
 
 	"github.com/Kitua2100/Modern-script/internal/privhelper"
@@ -18,8 +17,7 @@ func main(){
 	uid:=flag.Uint("allowed-uid",0,"only Unix UID permitted to call the helper")
 	gid:=flag.Int("allowed-gid",991,"Unix group allowed to connect to the helper socket")
 	flag.Parse()
-	if *root==""||*uid==0{log.Fatal("root and a non-root allowed-uid are required")}
-	if strconv.Itoa(int(*uid))=="0"{log.Fatal("root API clients are not permitted")}
+	if *root==""||*uid==0||*uid>uint(^uint32(0))||*gid<1{log.Fatal("root, a valid non-root API UID and a positive API GID are required")}
 	if os.Geteuid()!=0{log.Fatal("privileged helper must run as root")}
 	ctx,stop:=signal.NotifyContext(context.Background(),os.Interrupt,syscall.SIGTERM);defer stop()
 	s:=&privhelper.Server{Socket:*socket,Root:*root,AllowedUID:uint32(*uid),AllowedGID:*gid}
