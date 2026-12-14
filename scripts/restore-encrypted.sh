@@ -38,10 +38,10 @@ mkdir -m 700 "$rollback"
 [[ ! -L "$DB_PATH" && ! -L "$KEY_PATH" ]] || { echo "Refusing symlink database or key." >&2; exit 1; }
 db_owner="$(stat -c '%u' "$DB_PATH")"; db_group="$(stat -c '%g' "$DB_PATH")"
 key_owner="$(stat -c '%u' "$KEY_PATH")"; key_group="$(stat -c '%g' "$KEY_PATH")"
-cp -a -- "$DB_PATH" "$rollback/modern-script.db"
-cp -a -- "$KEY_PATH" "$rollback/mfa.key"
 systemctl stop "$SERVICE"
 rm -f -- "$DB_PATH-wal" "$DB_PATH-shm"
+cp -a -- "$DB_PATH" "$rollback/modern-script.db"
+cp -a -- "$KEY_PATH" "$rollback/mfa.key"
 install -o "$db_owner" -g "$db_group" -m 600 "$tmp/extracted/modern-script.db" "$DB_PATH"
 install -o "$key_owner" -g "$key_group" -m 600 "$tmp/extracted/mfa.key" "$KEY_PATH"
 healthy=0
