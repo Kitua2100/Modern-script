@@ -43,7 +43,7 @@ func(s *Service)AuthenticateWithMFA(ctx context.Context,u,p,otp string)(Administ
 func(s *Service)AuthenticateWithFactors(ctx context.Context,u,p,otp,recoveryCode string)(Administrator,Session,error){
 	var a Administrator;var h string;var disabled,mfa int
 	err:=s.Store.DB.QueryRowContext(ctx,"SELECT id,username,role,password_hash,disabled,mfa_enabled FROM administrators WHERE username=? COLLATE NOCASE",strings.TrimSpace(u)).Scan(&a.ID,&a.Username,&a.Role,&h,&disabled,&mfa)
-	if err!=nil||disabled!=0||!VerifyPassword(h,p)||(mfa!=0&&!verifyTOTPForService(s,a.ID,otp)&&!s.ConsumeRecoveryCode(ctx,a.ID,recoveryCode)){
+	if err!=nil||disabled!=0||!VerifyPassword(h,p)||(mfa!=0&&!s.VerifyMFA(ctx,a.ID,otp,s.MFAKey)&&!s.ConsumeRecoveryCode(ctx,a.ID,recoveryCode)){
 		_,_=s.Store.DB.ExecContext(ctx,"INSERT INTO audit_events(event_type,target,outcome) VALUES('auth.login',?,'denied')",u)
 		return Administrator{},Session{},ErrInvalidCredentials
 	}
@@ -53,7 +53,6 @@ func(s *Service)AuthenticateWithFactors(ctx context.Context,u,p,otp,recoveryCode
 	_,_=s.Store.DB.ExecContext(ctx,"INSERT INTO audit_events(actor_id,event_type,target,outcome) VALUES(?,'auth.login',?,'success')",a.ID,a.Username)
 	return a,Session{Token:token,ExpiresAt:expires},nil
 }
-func verifyTOTPForService(s *Service,id int64,code string)bool{return s.VerifyMFA(context.Background(),id,code,s.MFAKey)}
 func(s *Service)AuthenticateSession(ctx context.Context,token string)(Administrator,error){
 	if token==""{return Administrator{},ErrInvalidCredentials}
 	sum:=sha256.Sum256([]byte(token));var a Administrator;var expires string;var revoked sql.NullString
