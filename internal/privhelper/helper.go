@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -96,4 +95,3 @@ func Apply(ctx context.Context,socket string,req Request)error{
 	if err=json.NewEncoder(conn).Encode(req);err!=nil{return err}
 	var resp Response;if err=json.NewDecoder(io.LimitReader(conn,4096)).Decode(&resp);err!=nil{return err};if !resp.OK{return fmt.Errorf("privileged helper rejected request: %s",resp.Error)};return nil
 }
-var _ = syscall.SIGTERM
