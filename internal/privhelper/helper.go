@@ -53,11 +53,11 @@ func parentFD(root int,path string,allowedGID int)(int,string,error){
 	if st.Uid!=0||int(st.Gid)!=allowedGID||st.Mode&0022!=0||st.Mode&0040==0||st.Mode&0010==0||st.Mode&0007!=0{unix.Close(fd);return -1,"",fmt.Errorf("parent directory ownership or permissions rejected")}
 	return fd,name,nil
 }
-func current(parent int,name string)([]byte,bool,error){
+func current(parent int,name string,allowedGID int)([]byte,bool,error){
 	fd,err:=unix.Openat(parent,name,unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK,0)
 	if err==unix.ENOENT{return nil,false,nil};if err!=nil{return nil,false,err}
 	f:=os.NewFile(uintptr(fd),name);defer f.Close();var st unix.Stat_t
-	if err=unix.Fstat(fd,&st);err!=nil{return nil,false,err};if st.Mode&unix.S_IFMT!=unix.S_IFREG{return nil,false,fmt.Errorf("target is not a regular file")}
+	if err=unix.Fstat(fd,&st);err!=nil{return nil,false,err};if st.Mode&unix.S_IFMT!=unix.S_IFREG||int(st.Gid)!=allowedGID||st.Mode&0040==0||st.Mode&0022!=0||st.Mode&0007!=0{return nil,false,fmt.Errorf("target ownership or permissions rejected")}
 	b,err:=io.ReadAll(io.LimitReader(f,MaxContent+1));if err!=nil{return nil,false,err};if len(b)>MaxContent{return nil,false,fmt.Errorf("target exceeds size limit")};return b,true,nil
 }
 func fileHash(b []byte)string{return fmt.Sprintf("%x",sha256Sum(b))}
@@ -91,7 +91,7 @@ func(s *Server)handle(c *net.UnixConn,root int){
 	var extra any;if err=dec.Decode(&extra);err!=io.EOF{_ = json.NewEncoder(c).Encode(Response{Error:"one request only"});return}
 	if req.Version!=1||req.Action!="replace"&&req.Action!="delete"||len(req.Content)>MaxContent{_ = json.NewEncoder(c).Encode(Response{Error:"unsupported request"});return}
 	parent,name,err:=parentFD(root,req.Path,s.AllowedGID);if err!=nil{_ = json.NewEncoder(c).Encode(Response{Error:"path rejected"});return};defer unix.Close(parent)
-	before,exists,err:=current(parent,name);if err!=nil||exists!=req.ExpectedExists||fileHash(before)!=req.ExpectedSHA256{_ = json.NewEncoder(c).Encode(Response{Error:"target changed since reviewed plan"});return}
+	before,exists,err:=current(parent,name,s.AllowedGID);if err!=nil||exists!=req.ExpectedExists||fileHash(before)!=req.ExpectedSHA256{_ = json.NewEncoder(c).Encode(Response{Error:"target changed since reviewed plan"});return}
 	if req.Action=="replace"{err=atomicReplace(parent,name,req.Content,exists,s.AllowedGID)}else{if !exists{err=fmt.Errorf("delete target does not exist")}else{err=unix.Unlinkat(parent,name,0);if err==nil{err=unix.Fsync(parent)}}}
 	if err!=nil{_ = json.NewEncoder(c).Encode(Response{Error:"privileged file operation failed"});return}
 	_ = json.NewEncoder(c).Encode(Response{OK:true})
