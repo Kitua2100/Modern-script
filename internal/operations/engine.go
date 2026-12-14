@@ -96,7 +96,7 @@ func(e *Engine)Apply(ctx context.Context,actor int64,r Request,confirmed bool)(s
 	tx,err:=e.Store.DB.BeginTx(ctx,nil);if err!=nil{return "",fmt.Errorf("file replaced; durable journal %s requires recovery: %w",jid,err)}
 	defer tx.Rollback()
 	_,err=tx.ExecContext(ctx,`INSERT INTO operation_runs(id,actor_id,operation_type,target_path,before_content,before_exists,after_sha256,state) VALUES(?,?,?,?,?,?,?,'applied')`,id,actor,r.Type,r.Path,before,p.Exists,digest(r.Content))
-	if err==nil{_,err=tx.ExecContext(ctx,"UPDATE operation_journal SET state='committed',completed_at=CURRENT_TIMESTAMP WHERE id=? AND state='prepared'",jid)}
+	if err==nil{_,err=tx.ExecContext(ctx,"UPDATE operation_journal SET state='committed',completed_at=CURRENT_TIMESTAMP,before_content=NULL,intended_content=NULL WHERE id=? AND state='prepared'",jid)}
 	if err==nil{_,err=tx.ExecContext(ctx,"INSERT INTO audit_events(actor_id,event_type,target,outcome) VALUES(?,'operation.apply',?,'success')",actor,r.Type+":"+r.Path)}
 	if err!=nil{return "",fmt.Errorf("file replaced; durable journal %s requires recovery: %w",jid,err)}
 	if err=tx.Commit();err!=nil{return "",fmt.Errorf("file replaced; durable journal %s requires recovery: %w",jid,err)}
@@ -117,7 +117,7 @@ func(e *Engine)Rollback(ctx context.Context,actor int64,id string)error{
 	if err!=nil{return fmt.Errorf("rollback result may be uncertain; journal %s will be reconciled on restart: %w",jid,err)}
 	tx,err:=e.Store.DB.BeginTx(ctx,nil);if err!=nil{return fmt.Errorf("rollback applied; journal %s requires recovery: %w",jid,err)};defer tx.Rollback()
 	_,err=tx.ExecContext(ctx,"UPDATE operation_runs SET state='rolled_back',rolled_back_at=CURRENT_TIMESTAMP WHERE id=? AND actor_id=? AND state='applied'",id,actor)
-	if err==nil{_,err=tx.ExecContext(ctx,"UPDATE operation_journal SET state='committed',completed_at=CURRENT_TIMESTAMP WHERE id=? AND state='prepared'",jid)}
+	if err==nil{_,err=tx.ExecContext(ctx,"UPDATE operation_journal SET state='committed',completed_at=CURRENT_TIMESTAMP,before_content=NULL,intended_content=NULL WHERE id=? AND state='prepared'",jid)}
 	if err==nil{_,err=tx.ExecContext(ctx,"INSERT INTO audit_events(actor_id,event_type,target,outcome) VALUES(?,'operation.rollback',?,'success')",actor,path)}
 	if err!=nil{return fmt.Errorf("rollback applied; journal %s requires recovery: %w",jid,err)}
 	return tx.Commit()
@@ -148,12 +148,12 @@ func(e *Engine)Recover(ctx context.Context)error{
 				if er==nil{var n int64;n,er=res.RowsAffected();if er==nil&&n!=1{er=fmt.Errorf("rollback journal references an operation that is not applied")}}
 			}
 			if er==nil{_,er=tx.ExecContext(ctx,"INSERT INTO audit_events(actor_id,event_type,target,outcome) VALUES(?,?,?,'recovered')",x.actor,"operation.recovered_"+x.kind,x.path)}
-			if er==nil{_,er=tx.ExecContext(ctx,"UPDATE operation_journal SET state='committed',completed_at=CURRENT_TIMESTAMP WHERE id=?",x.id)}
+			if er==nil{_,er=tx.ExecContext(ctx,"UPDATE operation_journal SET state='committed',completed_at=CURRENT_TIMESTAMP,before_content=NULL,intended_content=NULL WHERE id=?",x.id)}
 			if er==nil{er=tx.Commit()}else{_ = tx.Rollback()};if er!=nil{return er}
 		}else if matchesBefore{
 			tx,er:=e.Store.DB.BeginTx(ctx,nil);if er!=nil{return er}
 			_,er=tx.ExecContext(ctx,"INSERT INTO audit_events(actor_id,event_type,target,outcome) VALUES(?,'operation.recovery_aborted',?,'aborted')",x.actor,x.path)
-			if er==nil{_,er=tx.ExecContext(ctx,"UPDATE operation_journal SET state='aborted',completed_at=CURRENT_TIMESTAMP WHERE id=?",x.id)}
+			if er==nil{_,er=tx.ExecContext(ctx,"UPDATE operation_journal SET state='aborted',completed_at=CURRENT_TIMESTAMP,before_content=NULL,intended_content=NULL WHERE id=?",x.id)}
 			if er==nil{er=tx.Commit()}else{_ = tx.Rollback()}
 			if er!=nil{return er}
 		}else{
