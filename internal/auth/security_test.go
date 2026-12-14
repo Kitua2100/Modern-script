@@ -2,6 +2,8 @@ package auth
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"path/filepath"
 	"net/http/httptest"
 	"testing"
@@ -21,13 +23,16 @@ func TestMFARequiredForLoginAfterEnrollment(t *testing.T){
 	code,err:=totpCode(secret,time.Now().UTC());if err!=nil{t.Fatal(err)}
 	if err=s.ConfirmMFA(ctx,id,code,s.MFAKey);err!=nil{t.Fatal(err)}
 	if _,_,err=s.Authenticate(ctx,"securityadmin","a secure password for modern script 2026");err==nil{t.Fatal("login without MFA code succeeded")}
-	if _,session,err:=s.AuthenticateWithMFA(ctx,"securityadmin","a secure password for modern script 2026",code);err!=nil||session.Token==""{t.Fatalf("MFA login failed: %v",err)}
+	nextCode,_:=totpCode(secret,time.Unix((time.Now().Unix()/30+1)*30,0))
+	if _,session,err:=s.AuthenticateWithMFA(ctx,"securityadmin","a secure password for modern script 2026",nextCode);err!=nil||session.Token==""{t.Fatalf("MFA login failed: %v",err)}
+	if _,_,err:=s.AuthenticateWithMFA(ctx,"securityadmin","a secure password for modern script 2026",nextCode);err==nil{t.Fatal("replayed TOTP was accepted")}
 }
 func TestLocalPasswordRecoveryRevokesSessionsAndResetsMFA(t *testing.T){
 	s,id:=newSecurityService(t);ctx:=context.Background()
 	secret,_,err:=s.SetupMFA(ctx,id,"a secure password for modern script 2026",s.MFAKey);if err!=nil{t.Fatal(err)}
 	code,_:=totpCode(secret,time.Now().UTC());if err=s.ConfirmMFA(ctx,id,code,s.MFAKey);err!=nil{t.Fatal(err)}
-	_,session,err:=s.AuthenticateWithMFA(ctx,"securityadmin","a secure password for modern script 2026",code);if err!=nil{t.Fatal(err)}
+	nextCode,_:=totpCode(secret,time.Unix((time.Now().Unix()/30+1)*30,0))
+	_,session,err:=s.AuthenticateWithMFA(ctx,"securityadmin","a secure password for modern script 2026",nextCode);if err!=nil{t.Fatal(err)}
 	if err=s.ResetPasswordLocal(ctx,"securityadmin","a different secure password for recovery 2026");err!=nil{t.Fatal(err)}
 	if _,err=s.AuthenticateSession(ctx,session.Token);err==nil{t.Fatal("password recovery did not revoke prior session")}
 	if _,_,err=s.Authenticate(ctx,"securityadmin","a different secure password for recovery 2026");err!=nil{t.Fatalf("new password rejected: %v",err)}
@@ -60,7 +65,11 @@ func TestPasswordChangeRevokesAllSessions(t *testing.T){
 	s,id:=newSecurityService(t);ctx:=context.Background()
 	secret,_,err:=s.SetupMFA(ctx,id,"a secure password for modern script 2026",s.MFAKey);if err!=nil{t.Fatal(err)}
 	otp,_:=totpCode(secret,time.Now().UTC());if err=s.ConfirmMFA(ctx,id,otp,s.MFAKey);err!=nil{t.Fatal(err)}
-	_,session,err:=s.AuthenticateWithMFA(ctx,"securityadmin","a secure password for modern script 2026",otp);if err!=nil{t.Fatal(err)}
+	token:="pre-existing-session-token"
+	sessionHash:=sha256.Sum256([]byte(token))
+	expires:=time.Now().UTC().Add(time.Hour).Format(time.RFC3339Nano)
+	if _,err=s.Store.DB.Exec("INSERT INTO sessions(token_hash,administrator_id,expires_at) VALUES(?,?,?)",hex.EncodeToString(sessionHash[:]),id,expires);err!=nil{t.Fatal(err)}
+	session:=Session{Token:token}
 	nextOTP,_:=totpCode(secret,time.Unix((time.Now().Unix()/30+1)*30,0))
 	if err=s.ChangePassword(ctx,id,"a secure password for modern script 2026","a changed password for modern script 2026",nextOTP);err!=nil{t.Fatal(err)}
 	if _,err=s.AuthenticateSession(ctx,session.Token);err==nil{t.Fatal("password change left old session valid")}
