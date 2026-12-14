@@ -97,6 +97,8 @@ func(s *Server)Serve(ctx context.Context)error{
 			if ne,ok:=acceptErr.(net.Error);ok&&ne.Timeout(){
 				select{case<-ctx.Done():_ = ln.Close();handlers.Wait();return nil;default:continue}
 			}
+			_ = ln.Close()
+			handlers.Wait()
 			return acceptErr
 		}
 		select{
