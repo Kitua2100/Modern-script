@@ -37,6 +37,12 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run build
+      - name: Install Chromium for dashboard permission tests
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: Run dashboard browser tests
+        working-directory: web
+        run: npm run test:e2e
       - name: Build Linux binaries and archives
         run: |
           set -euo pipefail
