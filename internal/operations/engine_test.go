@@ -99,3 +99,23 @@ func TestRecoverQuarantinesAmbiguousTarget(t *testing.T){
 	if err:=eng.Store.DB.QueryRow("SELECT state FROM operation_journal WHERE id=?",jid).Scan(&state);err!=nil{t.Fatal(err)}
 	if state!="recovery_required"{t.Fatalf("journal state=%q",state)}
 }
+
+func TestRecoverCompletesPreparedRollbackAfterCrash(t *testing.T) {
+	eng,actor:=testEngine(t)
+	ctx:=context.Background()
+	target:=filepath.Join(eng.Root,"rollback.conf")
+	if err:=os.WriteFile(target,[]byte("before"),0600);err!=nil{t.Fatal(err)}
+	req:=Request{Type:"managed-file.replace",Path:"rollback.conf",Content:[]byte("after")}
+	plan,err:=eng.Plan(ctx,req);if err!=nil{t.Fatal(err)}
+	req.ExpectedPath=plan.Path;req.ExpectedCurrentSHA256=plan.CurrentSHA256;req.ExpectedProposedSHA256=plan.ProposedSHA256
+	opID,err:=eng.Apply(ctx,actor,req,true);if err!=nil{t.Fatal(err)}
+	journalID,err:=randomID();if err!=nil{t.Fatal(err)}
+	if err=journalInsert(ctx,eng.Store,journalID,actor,opID,"rollback","rollback.conf",[]byte("after"),true,[]byte("before"),true);err!=nil{t.Fatal(err)}
+	if err=os.WriteFile(target,[]byte("before"),0600);err!=nil{t.Fatal(err)}
+	if err=eng.Recover(ctx);err!=nil{t.Fatal(err)}
+	var state string
+	if err=eng.Store.DB.QueryRow("SELECT state FROM operation_runs WHERE id=?",opID).Scan(&state);err!=nil{t.Fatal(err)}
+	if state!="rolled_back"{t.Fatalf("operation state=%q",state)}
+	if err=eng.Store.DB.QueryRow("SELECT state FROM operation_journal WHERE id=?",journalID).Scan(&state);err!=nil{t.Fatal(err)}
+	if state!="committed"{t.Fatalf("journal state=%q",state)}
+}
