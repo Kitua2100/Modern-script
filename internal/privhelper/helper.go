@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -87,7 +88,25 @@ func(s *Server)Serve(ctx context.Context)error{
 	}else if err!=unix.ENOENT{return err}
 	addr:=&net.UnixAddr{Name:s.Socket,Net:"unix"};ln,err:=net.ListenUnix("unix",addr);if err!=nil{return err};defer func(){ln.Close();_ = os.Remove(s.Socket)}()
 	if err=os.Chown(s.Socket,0,s.AllowedGID);err!=nil{return err};if err=os.Chmod(s.Socket,0660);err!=nil{return err}
-	for{_ = ln.SetDeadline(time.Now().Add(time.Second));conn,err:=ln.AcceptUnix();if err!=nil{if ne,ok:=err.(net.Error);ok&&ne.Timeout(){select{case<-ctx.Done():return nil;default:continue}};return err};go s.handle(conn,root)}
+	sem:=make(chan struct{},8)
+	var handlers sync.WaitGroup
+	for{
+		_ = ln.SetDeadline(time.Now().Add(time.Second))
+		conn,acceptErr:=ln.AcceptUnix()
+		if acceptErr!=nil{
+			if ne,ok:=acceptErr.(net.Error);ok&&ne.Timeout(){
+				select{case<-ctx.Done():_ = ln.Close();handlers.Wait();return nil;default:continue}
+			}
+			return acceptErr
+		}
+		select{
+		case sem<-struct{}{}:
+			handlers.Add(1)
+			go func(c *net.UnixConn){defer handlers.Done();defer func(){<-sem}();s.handle(c,root)}(conn)
+		default:
+			_ = conn.Close()
+		}
+	}
 }
 func(s *Server)handle(c *net.UnixConn,root int){
 	defer c.Close()
