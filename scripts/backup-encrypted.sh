@@ -15,6 +15,7 @@ for tool in sqlite3 age tar sha256sum; do command -v "$tool" >/dev/null || { ech
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 sqlite3 "$DB_PATH" ".backup '$tmp/modern-script.db'"
+[[ "$(sqlite3 "$tmp/modern-script.db" 'PRAGMA integrity_check;')" == "ok" ]] || { echo "Snapshot database integrity check failed" >&2; exit 1; }
 cp -- "$KEY_PATH" "$tmp/mfa.key"
 chmod 600 "$tmp/modern-script.db" "$tmp/mfa.key"
 (
