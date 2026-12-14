@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-func TestRootHelperProtocolAndPeerAuthorization(t *testing.T) {
+func TestRootHelperProtocolAndFileAuthorization(t *testing.T) {
 	if os.Geteuid()!=0 { t.Skip("root-owned helper integration test requires root; Debian container matrix runs this test as root") }
 	gid:=os.Getgid()
 	root:=t.TempDir()
@@ -54,4 +54,15 @@ func TestRootHelperProtocolAndPeerAuthorization(t *testing.T) {
 	if err=os.Symlink(outside,filepath.Join(root,"escape"));err!=nil{t.Fatal(err)}
 	escape:=Request{Version:1,Action:"replace",Path:"escape",ExpectedExists:true,ExpectedSHA256:fmt.Sprintf("%x",sha256.Sum256([]byte("private"))),Content:[]byte("bad")}
 	if err=Apply(ctx,socket,escape);err==nil{t.Fatal("helper accepted a symlink target")}
+
+	badSocket:=filepath.Join(socketDir,"wrong-peer.sock")
+	badCtx,badCancel:=context.WithCancel(context.Background())
+	badDone:=make(chan error,1)
+	badServer:=&Server{Socket:badSocket,Root:root,AllowedUID:uint32(os.Getuid()+1),AllowedGID:gid}
+	go func(){badDone<-badServer.Serve(badCtx)}()
+	badDeadline:=time.Now().Add(3*time.Second)
+	for { if _,err=os.Stat(badSocket);err==nil{break};if time.Now().After(badDeadline){badCancel();t.Fatal("second helper socket did not become ready")};time.Sleep(10*time.Millisecond) }
+	if err=Apply(ctx,badSocket,req);err==nil{t.Fatal("helper accepted a peer with the wrong UID")}
+	badCancel()
+	select{case err=<-badDone:if err!=nil{t.Fatalf("second helper server: %v",err)};case <-time.After(2*time.Second):t.Fatal("second helper did not stop")}
 }
