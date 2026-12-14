@@ -30,18 +30,22 @@ cd /
 
 mkdir -m 700 "$rollback"
 [[ ! -L "$DB_PATH" && ! -L "$KEY_PATH" ]] || { echo "Refusing symlink database or key." >&2; exit 1; }
+db_owner="$(stat -c '%u' "$DB_PATH")"; db_group="$(stat -c '%g' "$DB_PATH")"
+key_owner="$(stat -c '%u' "$KEY_PATH")"; key_group="$(stat -c '%g' "$KEY_PATH")"
 cp -a -- "$DB_PATH" "$rollback/modern-script.db"
 cp -a -- "$KEY_PATH" "$rollback/mfa.key"
 systemctl stop "$SERVICE"
-install -o root -g root -m 600 "$tmp/extracted/modern-script.db" "$DB_PATH"
-install -o root -g root -m 600 "$tmp/extracted/mfa.key" "$KEY_PATH"
+rm -f -- "$DB_PATH-wal" "$DB_PATH-shm"
+install -o "$db_owner" -g "$db_group" -m 600 "$tmp/extracted/modern-script.db" "$DB_PATH"
+install -o "$key_owner" -g "$key_group" -m 600 "$tmp/extracted/mfa.key" "$KEY_PATH"
 if systemctl start "$SERVICE"; then
   echo "Restore completed. Previous database and MFA key retained at $rollback"
 else
   echo "Service failed after restore; restoring previous database and MFA key." >&2
   systemctl stop "$SERVICE" || true
-  install -o root -g root -m 600 "$rollback/modern-script.db" "$DB_PATH"
-  install -o root -g root -m 600 "$rollback/mfa.key" "$KEY_PATH"
+  rm -f -- "$DB_PATH-wal" "$DB_PATH-shm"
+  install -o "$db_owner" -g "$db_group" -m 600 "$rollback/modern-script.db" "$DB_PATH"
+  install -o "$key_owner" -g "$key_group" -m 600 "$rollback/mfa.key" "$KEY_PATH"
   systemctl start "$SERVICE"
   exit 1
 fi
