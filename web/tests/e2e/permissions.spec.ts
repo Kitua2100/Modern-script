@@ -8,13 +8,7 @@ async function mockAPI(page: Page, role: "administrator" | "operator" | "viewer"
     if (path === "/api/v1/auth/login" && req.method() === "POST") {
       await route.fulfill({
         status: 200,
-        headers: {
-          "content-type": "application/json",
-          "set-cookie": [
-            "modern_script_session=test-session; Path=/; SameSite=Strict",
-            "modern_script_csrf=test-csrf; Path=/; SameSite=Strict"
-          ].join("\n")
-        },
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({ administrator: { id: 1, username: "test-user", role }, expires_at: new Date(Date.now()+3600000).toISOString(), csrf_token: "test-csrf" })
       });
       return;
@@ -48,6 +42,10 @@ async function mockAPI(page: Page, role: "administrator" | "operator" | "viewer"
 }
 async function signIn(page: Page, role: "administrator" | "operator" | "viewer", mfa = true) {
   await mockAPI(page, role, mfa);
+  await page.context().addCookies([
+    { name: "modern_script_session", value: "test-session", url: "http://127.0.0.1:4173" },
+    { name: "modern_script_csrf", value: "test-csrf", url: "http://127.0.0.1:4173" }
+  ]);
   await page.goto("/");
   await page.getByLabel("Username").fill("test-user");
   await page.getByLabel("Password").fill("password");
