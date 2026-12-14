@@ -27,7 +27,7 @@ func main(){
 	service:=&auth.Service{Store:db,MFAKey:key}
 	root:=strings.TrimSpace(os.Getenv("MODERN_SCRIPT_MANAGED_ROOT"))
 	var engine *operations.Engine
-	if root!=""{engine=&operations.Engine{Store:db,Root:root};if err=engine.Recover(context.Background());err!=nil{logger.Error("operation journal recovery failed; refusing to start","error",err);os.Exit(1)}}
+	if root!=""{engine=&operations.Engine{Store:db,Root:root,HelperSocket:strings.TrimSpace(os.Getenv("MODERN_SCRIPT_HELPER_SOCKET"))};if err=engine.Recover(context.Background());err!=nil{logger.Error("operation journal recovery failed; refusing to start","error",err);os.Exit(1)}}
 	secure:=strings.ToLower(os.Getenv("MODERN_SCRIPT_COOKIE_SECURE"))!="false"
 	requireMFA:=strings.ToLower(os.Getenv("MODERN_SCRIPT_REQUIRE_MFA"))!="false"
 	handler:=httpapi.NewServer(httpapi.Config{Auth:service,Operations:engine,LoginLimiter:auth.NewLoginLimiter(db),SecureCookies:secure,RequireMFA:requireMFA}).Handler()
