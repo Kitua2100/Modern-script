@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"database/sql"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -125,6 +126,9 @@ func(e *Engine)Rollback(ctx context.Context,actor int64,id string)error{
 // Recover reconciles prepared intents after a process or host crash. Ambiguous
 // files are never overwritten; they are quarantined for an operator decision.
 func(e *Engine)Recover(ctx context.Context)error{
+	var unresolved int
+	if err:=e.Store.DB.QueryRowContext(ctx,"SELECT count(*) FROM operation_journal WHERE state='recovery_required'").Scan(&unresolved);err!=nil{return err}
+	if unresolved>0{return fmt.Errorf("%d operation journal entries require manual recovery",unresolved)}
 	rows,err:=e.Store.DB.QueryContext(ctx,"SELECT id,actor_id,operation_id,operation_kind,target_path,before_content,before_exists,before_sha256,intended_content,intended_exists,intended_sha256 FROM operation_journal WHERE state='prepared' ORDER BY created_at,id")
 	if err!=nil{return err}
 	type item struct{id string;actor int64;op,kind,path string;before,intended []byte;be,ie int;bs,is string}
@@ -138,7 +142,11 @@ func(e *Engine)Recover(ctx context.Context)error{
 		matchesBefore:=found==(x.be!=0)&&digest(current)==x.bs
 		if matchesIntended{
 			tx,er:=e.Store.DB.BeginTx(ctx,nil);if er!=nil{return er}
-			if x.kind=="apply"{_,er=tx.ExecContext(ctx,`INSERT OR IGNORE INTO operation_runs(id,actor_id,operation_type,target_path,before_content,before_exists,after_sha256,state) VALUES(?,?,'managed-file.replace',?,?,?,?, 'applied')`,x.op,x.actor,x.path,x.before,x.be,x.is)}else{_,er=tx.ExecContext(ctx,"UPDATE operation_runs SET state='rolled_back',rolled_back_at=CURRENT_TIMESTAMP WHERE id=? AND state='applied'",x.op)}
+			if x.kind=="apply"{_,er=tx.ExecContext(ctx,`INSERT OR IGNORE INTO operation_runs(id,actor_id,operation_type,target_path,before_content,before_exists,after_sha256,state) VALUES(?,?,'managed-file.replace',?,?,?,?, 'applied')`,x.op,x.actor,x.path,x.before,x.be,x.is)}else{
+				var res sql.Result
+				res,er=tx.ExecContext(ctx,"UPDATE operation_runs SET state='rolled_back',rolled_back_at=CURRENT_TIMESTAMP WHERE id=? AND state='applied'",x.op)
+				if er==nil{var n int64;n,er=res.RowsAffected();if er==nil&&n!=1{er=fmt.Errorf("rollback journal references an operation that is not applied")}}
+			}
 			if er==nil{_,er=tx.ExecContext(ctx,"UPDATE operation_journal SET state='committed',completed_at=CURRENT_TIMESTAMP WHERE id=?",x.id)}
 			if er==nil{er=tx.Commit()}else{_ = tx.Rollback()};if er!=nil{return er}
 		}else if matchesBefore{
