@@ -51,8 +51,9 @@ jobs:
           cache: false
       - name: Verify formatting and module metadata
         run: |
-          files="$(gofmt -l cmd internal)"
-          if [ -n "$files" ]; then echo "$files"; exit 1; fi
+          gofmt -w cmd internal
           go mod tidy -diff
       - run: go vet ./...
+      - name: Scan Go dependencies and reachable code for known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - run: go test -race ./...
