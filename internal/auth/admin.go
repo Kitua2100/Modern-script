@@ -20,7 +20,7 @@ func(s *Service)ConfirmMFA(ctx context.Context,id int64,code string,key []byte)e
 	secret,err:=decryptSecret(key,enc);if err!=nil{return err}
 	step,ok:=matchingTOTPStep(string(secret),code,nowUTC());if !ok{return fmt.Errorf("invalid authenticator code")}
 	tx,err:=s.Store.DB.BeginTx(ctx,nil);if err!=nil{return err};defer tx.Rollback()
-	if _,err=tx.ExecContext(ctx,"UPDATE administrators SET mfa_secret=mfa_pending_secret,mfa_pending_secret=NULL,mfa_enabled=1,mfa_last_step=? WHERE id=?",step,id);err!=nil{return err}
+	res,err:=tx.ExecContext(ctx,"UPDATE administrators SET mfa_secret=mfa_pending_secret,mfa_pending_secret=NULL,mfa_enabled=1,mfa_last_step=? WHERE id=? AND mfa_enabled=0 AND mfa_pending_secret=? AND mfa_last_step<?",step,id,enc,step);if err!=nil{return err};if changed,rowsErr:=res.RowsAffected();rowsErr!=nil{return rowsErr}else if changed!=1{return fmt.Errorf("MFA enrollment changed or authenticator code was already used")}
 	if _,err=tx.ExecContext(ctx,"DELETE FROM password_recovery_codes WHERE administrator_id=?",id);err!=nil{return err}
 	if _,err=tx.ExecContext(ctx,"INSERT INTO audit_events(actor_id,event_type,target,outcome) VALUES(?,'auth.mfa_enabled','','success')",id);err!=nil{return err}
 	return tx.Commit()
