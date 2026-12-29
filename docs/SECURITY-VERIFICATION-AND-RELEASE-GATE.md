@@ -35,7 +35,7 @@ This record separates implementation from verified behavior. GitHub Actions curr
 
 The helper intentionally supports only managed-file replace/delete inside one root-owned directory. It accepts no shell command, executable path, package name, service name, arbitrary arguments, or caller-selected root. Package, systemd unit, firewall, user and SSH operations remain disabled. The helper socket is local-only and requires the configured API UID/GID. The API must remain unprivileged.
 
-The managed root must be outside the API-writable database state directory, owned by root and the shared API group, mode 0750. Nested directories use the same ownership/mode; files are root:API-group mode 0640 so the API can read but cannot mutate them. Host-specific numeric UID/GID values must match the systemd templates.
+The managed root must be outside the API-writable database state directory, owned by root and the shared API group, mode 0750. Nested directories use the same ownership/mode; files are root:API-group mode 0640 so the API can read but cannot mutate them. The helper resolves the configured API account and shared group names at startup; those names must match the API unit's `User=` and `Group=` and exist before the helper is enabled.
 
 ## Required test matrix
 
