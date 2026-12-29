@@ -22,8 +22,11 @@ jobs:
         run: python3 -m unittest discover -s tests
       - name: Check premium panel startup and exit
         run: |
-          export HOME="$(mktemp -d)"
-          printf '0\n' | python3 premium.py
+          sudo install -d -o root -g root -m 0755 /opt/modern-script
+          sudo cp -a "$GITHUB_WORKSPACE/." /opt/modern-script/
+          sudo chown -R root:root /opt/modern-script
+          sudo chmod -R go-w /opt/modern-script
+          printf '0\n' | sudo -H python3 /opt/modern-script/premium.py
       - name: Check base installer syntax and plan
         run: |
           bash -n lib/install.sh
