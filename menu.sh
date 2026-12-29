@@ -41,7 +41,7 @@ while true; do
     case "$choice" in
         1) service_status ;;
         2) preflight || printf 'Preflight did not pass.\n' ;;
-        3) python3 "$BASE/premium.py" || printf 'Premium panel failed.\n' ;;
+        3) sudo -H python3 "$BASE/premium.py" || printf 'Premium panel failed.\n' ;;
         0) exit 0 ;;
         *) printf 'Invalid selection.\n' ;;
     esac
