@@ -7,7 +7,6 @@ import fcntl
 import ipaddress
 import os
 from pathlib import Path
-import pwd
 import sqlite3
 import subprocess
 import sys
