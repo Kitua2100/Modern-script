@@ -119,3 +119,35 @@ func TestConcurrentMFAReplayHasSingleWinner(t *testing.T) {
 	for i:=0;i<2;i++{if <-results{wins++}}
 	if wins!=1{t.Fatalf("accepted same TOTP counter %d times; want exactly one",wins)}
 }
+
+
+func TestConcurrentMFAEnrollmentConfirmationHasSingleWinner(t *testing.T) {
+	s, id := newSecurityService(t)
+	ctx := context.Background()
+	secret, _, err := s.SetupMFA(ctx, id, "a secure password for modern script 2026", s.MFAKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := totpCode(secret, time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func() {
+			<-start
+			results <- s.ConfirmMFA(ctx, id, code, s.MFAKey)
+		}()
+	}
+	close(start)
+	successes := 0
+	for i := 0; i < 2; i++ {
+		if <-results == nil {
+			successes++
+		}
+	}
+	if successes != 1 {
+		t.Fatalf("same enrollment code succeeded %d times; want exactly one", successes)
+	}
+}
