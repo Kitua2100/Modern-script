@@ -58,7 +58,7 @@ func current(parent int,name string,allowedGID int)([]byte,bool,error){
 	fd,err:=unix.Openat(parent,name,unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK,0)
 	if err==unix.ENOENT{return nil,false,nil};if err!=nil{return nil,false,err}
 	f:=os.NewFile(uintptr(fd),name);defer f.Close();var st unix.Stat_t
-	if err=unix.Fstat(fd,&st);err!=nil{return nil,false,err};if st.Mode&unix.S_IFMT!=unix.S_IFREG||st.Uid!=0||int(st.Gid)!=allowedGID||st.Mode&0040==0||st.Mode&0022!=0||st.Mode&0007!=0{return nil,false,fmt.Errorf("target ownership or permissions rejected")}
+	if err=unix.Fstat(fd,&st);err!=nil{return nil,false,err};if st.Mode&unix.S_IFMT!=unix.S_IFREG||st.Uid!=0||int(st.Gid)!=allowedGID||st.Mode&0777!=0640{return nil,false,fmt.Errorf("target ownership or permissions rejected")}
 	b,err:=io.ReadAll(io.LimitReader(f,MaxContent+1));if err!=nil{return nil,false,err};if len(b)>MaxContent{return nil,false,fmt.Errorf("target exceeds size limit")};return b,true,nil
 }
 func fileHash(b []byte)string{return fmt.Sprintf("%x",sha256Sum(b))}
