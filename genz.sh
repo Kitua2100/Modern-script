@@ -15,16 +15,17 @@ case "${1:---check}" in
         protocol_check "$@"
         ;;
     --setup)
+        shift
         validation=()
-        if [[ ${2:-} == --validate ]]; then
+        if [[ ${1:-} == --validate ]]; then
             validation=(--validate)
             shift
         fi
-        if [[ $# -ne 3 ]]; then
-            printf '%s\n' 'Usage: bash genz.sh --setup [--validate] CLIENTS_JSON OUTPUT_DIRECTORY' >&2
+        if [[ $# -ne 2 ]]; then
+            printf '%s\\n' 'Usage: bash genz.sh --setup [--validate] CLIENTS_JSON OUTPUT_DIRECTORY' >&2
             exit 2
         fi
-        exec python3 "$BASE/deployment/render-xray-ws.py" --prompt-domain "${validation[@]}" -- "$2" "$3"
+        exec python3 "$BASE/deployment/render-xray-ws.py" --prompt-domain "${validation[@]}" -- "$1" "$2"
         ;;
     --help) printf '%s\n' 'Usage: bash genz.sh [--check|--plan|--install-base|--check-protocol PROTOCOL [DOMAIN]|--setup [--validate] CLIENTS_JSON OUTPUT_DIRECTORY]' 'Setup prompts for a domain and prepares files for review.' ;;
     *) printf '%s\n' 'Unknown option. Use --help.' >&2; exit 2 ;;
