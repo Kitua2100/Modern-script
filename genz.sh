@@ -22,7 +22,7 @@ case "${1:---check}" in
             shift
         fi
         if [[ $# -ne 2 ]]; then
-            printf '%s\\n' 'Usage: bash genz.sh --setup [--validate] CLIENTS_JSON OUTPUT_DIRECTORY' >&2
+            printf '%s\n' 'Usage: bash genz.sh --setup [--validate] CLIENTS_JSON OUTPUT_DIRECTORY' >&2
             exit 2
         fi
         exec python3 "$BASE/deployment/render-xray-ws.py" --prompt-domain "${validation[@]}" -- "$1" "$2"
