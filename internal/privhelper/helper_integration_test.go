@@ -55,6 +55,27 @@ func TestRootHelperProtocolAndFileAuthorization(t *testing.T) {
 	escape:=Request{Version:1,Action:"replace",Path:"escape",ExpectedExists:true,ExpectedSHA256:fmt.Sprintf("%x",sha256.Sum256([]byte("private"))),Content:[]byte("bad")}
 	if err=Apply(ctx,socket,escape);err==nil{t.Fatal("helper accepted a symlink target")}
 
+
+	// A group-readable managed file must still be root-owned. A caller must
+	// not be able to replace a file planted by another account in the group.
+	ownedByOther := filepath.Join(root, "not-root-owned.conf")
+	if err = os.WriteFile(ownedByOther, []byte("foreign"), 0640); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Chown(ownedByOther, 65534, gid); err != nil {
+		t.Fatal(err)
+	}
+	foreign := []byte("foreign")
+	foreignHash := sha256.Sum256(foreign)
+	foreignReq := Request{
+		Version: 1, Action: "replace", Path: "not-root-owned.conf",
+		ExpectedExists: true, ExpectedSHA256: fmt.Sprintf("%x", foreignHash),
+		Content: []byte("overwrite"),
+	}
+	if err = Apply(ctx, socket, foreignReq); err == nil {
+		t.Fatal("helper accepted a managed target not owned by root")
+	}
+
 	badSocket:=filepath.Join(socketDir,"wrong-peer.sock")
 	badCtx,badCancel:=context.WithCancel(context.Background())
 	badDone:=make(chan error,1)
