@@ -72,8 +72,15 @@ installed, add `--validate` immediately after `--setup` to validate the candidat
 
 Choose **Premium user management** in the menu. Enter validity in days or a
 last valid UTC date for premium accounts. Trials use minutes. New records
-start disabled. The panel runs with administrator privileges and stores records in the shared
-`/root/.modern-script/accounts.db` used by the SSH and VMess maintenance services.
+start disabled. The panel runs with administrator privileges and stores records
+in the shared `/root/.modern-script/accounts.db` used by the SSH and VMess
+maintenance services.
+
+For safety, the menu only elevates the panel from a root-owned checkout whose
+files and parent directories are not writable by group or other users. Install
+the trusted checkout under a location such as `/opt/modern-script` with
+`root:root` ownership before using the premium panel. It refuses to execute
+repository code as root from a user-writable clone.
 
 Use the [SSH guide](deployment/SSH.md) or
 [standalone VMess guide](deployment/VMESS.md) for live credential management.
