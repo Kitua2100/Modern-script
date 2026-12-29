@@ -39,7 +39,7 @@ func rootFD(root string,allowedGID int)(int,error){
 	abs,err:=filepath.Abs(root);if err!=nil{return -1,err}
 	fd,err:=unix.Open(abs,unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC|unix.O_NOFOLLOW,0);if err!=nil{return -1,err}
 	var st unix.Stat_t;if err=unix.Fstat(fd,&st);err!=nil{unix.Close(fd);return -1,err}
-	if st.Mode&unix.S_IFMT!=unix.S_IFDIR||st.Uid!=0||int(st.Gid)!=allowedGID||st.Mode&0022!=0||st.Mode&0040==0||st.Mode&0010==0||st.Mode&0007!=0{unix.Close(fd);return -1,fmt.Errorf("managed root must be a directory not writable by group or others")}
+	if st.Mode&unix.S_IFMT!=unix.S_IFDIR||st.Uid!=0||int(st.Gid)!=allowedGID||st.Mode&0777!=0750{unix.Close(fd);return -1,fmt.Errorf("managed root must be a directory not writable by group or others")}
 	return fd,nil
 }
 func parentFD(root int,path string,allowedGID int)(int,string,error){
@@ -80,7 +80,7 @@ func(s *Server)Serve(ctx context.Context)error{
 	var dst unix.Stat_t
 	if err=unix.Fstat(dirfd,&dst);err!=nil{unix.Close(dirfd);return err}
 	_ = unix.Close(dirfd)
-	if dst.Uid!=0||int(dst.Gid)!=s.AllowedGID||dst.Mode&0022!=0||dst.Mode&0040==0||dst.Mode&0010==0||dst.Mode&0007!=0{return fmt.Errorf("helper socket directory ownership or permissions rejected")}
+	if dst.Uid!=0||int(dst.Gid)!=s.AllowedGID||dst.Mode&0777!=0750{return fmt.Errorf("helper socket directory ownership or permissions rejected")}
 	var old unix.Stat_t
 	if err=unix.Lstat(s.Socket,&old);err==nil{
 		if old.Mode&unix.S_IFMT!=unix.S_IFSOCK||old.Uid!=0{return fmt.Errorf("refusing to remove unexpected existing helper socket path")}
