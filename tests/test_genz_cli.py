@@ -61,6 +61,13 @@ class SetupCommandTests(unittest.TestCase):
             self.assertIsNone(recorded)
             self.assertIn("Usage:", result.stderr)
 
+            extra_result, extra_recorded = self.run_setup(
+                ["clients.json", "candidate", "unexpected"], root
+            )
+            self.assertEqual(extra_result.returncode, 2)
+            self.assertIsNone(extra_recorded)
+            self.assertIn("Usage:", extra_result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
