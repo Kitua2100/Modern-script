@@ -51,7 +51,7 @@ func parentFD(root int,path string,allowedGID int)(int,string,error){
 	if err!=nil{return -1,"",err}
 	var st unix.Stat_t
 	if err=unix.Fstat(fd,&st);err!=nil{unix.Close(fd);return -1,"",err}
-	if st.Uid!=0||int(st.Gid)!=allowedGID||st.Mode&0022!=0||st.Mode&0040==0||st.Mode&0010==0||st.Mode&0007!=0{unix.Close(fd);return -1,"",fmt.Errorf("parent directory ownership or permissions rejected")}
+	if st.Uid!=0||int(st.Gid)!=allowedGID||st.Mode&0777!=0750{unix.Close(fd);return -1,"",fmt.Errorf("parent directory ownership or permissions rejected")}
 	return fd,name,nil
 }
 func current(parent int,name string,allowedGID int)([]byte,bool,error){
