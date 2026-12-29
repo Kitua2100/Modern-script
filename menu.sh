@@ -26,11 +26,11 @@ trusted_root_checkout() {
         (( (8#$mode & 022) == 0 )) || return 1
         path="$(dirname -- "$path")"
     done
-    ! find "$BASE" -xdev \\( ! -user root -o -perm /022 \\) -print -quit | grep -q .
+    ! find "$BASE" -xdev \( ! -user root -o -perm /022 \) -print -quit | grep -q .
 }
 premium_panel() {
     if ! trusted_root_checkout; then
-        printf '%s\\n' 'Premium management requires a root-owned, non-writable checkout (for example /opt/modern-script). Refusing to run repository code as root.'
+        printf '%s\n' 'Premium management requires a root-owned, non-writable checkout (for example /opt/modern-script). Refusing to run repository code as root.'
         return 1
     fi
     sudo -H python3 "$BASE/premium.py"
