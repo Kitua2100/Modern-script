@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from lib.vmess_accounts import desired_config
+from lib.database_path import database_path, validate_database_file
 from lib.service_validation import validate_xray
 
 ROOT=Path("/etc/modern-vmess")
@@ -40,9 +41,8 @@ def main():
         raise SystemExit("Unsafe configuration directory")
     with (ROOT/"sync.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
-        database=Path("/root/.modern-script/accounts.db")
-        if database.is_symlink() or database.stat().st_uid!=0 or database.stat().st_mode & 0o077:
-            raise SystemExit("Unsafe database")
+        database=database_path()
+        validate_database_file(database)
         db=sqlite3.connect(database.as_uri()+"?mode=ro",uri=True)
         try:
             config=desired_config(db,args.domain)
