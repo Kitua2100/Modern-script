@@ -22,6 +22,7 @@ from lib.ssh_ownership import require_owned_identity
 from lib.ssh_policy import system_username, validate_subscription
 from lib.ssh_provision import provision_locked
 from lib.ssh_sessions import disconnect_workers
+from lib.database_path import database_path, validate_database_file
 
 
 def require_root_path(path, *, directory=False, private=False):
@@ -87,9 +88,9 @@ def manage(args):
     directory = Path(KEY_DIRECTORY)
     for path in (directory.parent, directory):
         require_root_path(path, directory=True)
-    db_path = Path(pwd.getpwuid(0).pw_dir) / ".modern-script" / "accounts.db"
+    db_path = database_path()
     require_root_path(db_path.parent, directory=True, private=True)
-    require_root_path(db_path, private=True)
+    validate_database_file(db_path)
 
     with closing(sqlite3.connect(f"{db_path.as_uri()}?mode=rw", uri=True)) as db:
         descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
