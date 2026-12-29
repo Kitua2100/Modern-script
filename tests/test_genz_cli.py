@@ -15,7 +15,7 @@ class SetupCommandTests(unittest.TestCase):
         bin_dir.mkdir(exist_ok=True)
         fake_python = bin_dir / "python3"
         fake_python.write_text(
-            "#!/usr/bin/env bash\nprintf '%s\\n' \"$@\" > \"$CAPTURE\"\n",
+            "#!/usr/bin/env bash\nprintf '%s\n' \"$@\" > \"$CAPTURE\"\n",
             encoding="utf-8",
         )
         fake_python.chmod(0o755)
