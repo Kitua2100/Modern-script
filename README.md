@@ -72,8 +72,8 @@ installed, add `--validate` immediately after `--setup` to validate the candidat
 
 Choose **Premium user management** in the menu. Enter validity in days or a
 last valid UTC date for premium accounts. Trials use minutes. New records
-start disabled. The panel stores records under the running account's
-`~/.modern-script/accounts.db`.
+start disabled. The panel runs with administrator privileges and stores records in the shared
+`/root/.modern-script/accounts.db` used by the SSH and VMess maintenance services.
 
 Use the [SSH guide](deployment/SSH.md) or
 [standalone VMess guide](deployment/VMESS.md) for live credential management.
