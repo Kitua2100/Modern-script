@@ -6,6 +6,42 @@ import sqlite3
 import time
 from datetime import date, datetime, time as midnight_time, timedelta, timezone
 from contextlib import closing
+from pathlib import Path
+import stat
+
+
+def require_trusted_checkout():
+    """Refuse to import repository modules from a user-writable checkout."""
+    script = Path(__file__).resolve(strict=True)
+    checkout = script.parent
+    current = checkout
+    while True:
+        info = current.lstat()
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0
+                or info.st_mode & 0o022):
+            raise SystemExit(
+                "Premium management must run from a root-owned checkout "
+                "with no group/world-writable paths."
+            )
+        if current == Path("/"):
+            break
+        current = current.parent
+
+    for root, directories, files in os.walk(checkout, followlinks=False):
+        for name in directories + files:
+            path = Path(root) / name
+            info = path.lstat()
+            if (stat.S_ISLNK(info.st_mode) or info.st_uid != 0
+                    or info.st_mode & 0o022):
+                raise SystemExit(
+                    f"Unsafe repository entry; refusing root execution: {path}"
+                )
+
+
+if os.geteuid() != 0:
+    raise SystemExit("Run the shared subscription panel with sudo -H.")
+require_trusted_checkout()
+
 from lib.accounts import initialize, create_account, list_accounts, change_account, search_accounts, expire_accounts
 
 from lib.database import initialize_all
