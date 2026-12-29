@@ -15,6 +15,7 @@ from lib.ssh_inspect import inspect_identity
 from lib.readiness import show_readiness
 from lib.integration_report import integration_report
 from lib.vmess_accounts import ensure_credential, connection_link
+from lib.database_path import prepare_database
 
 def show(rows):
     print("Username | Protocol | Type | Expiry (UTC) | Desired status")
@@ -103,14 +104,9 @@ def menu(db):
             return
 
 def main():
-    os.umask(0o077)
-    directory = Path.home() / ".modern-script"
-    directory.mkdir(mode=0o700, exist_ok=True)
-    if directory.is_symlink() or directory.stat().st_uid != os.getuid() or directory.stat().st_mode & 0o077:
-        raise SystemExit("Unsafe database directory permissions")
-    path = directory / "accounts.db"
-    if path.is_symlink() or (path.exists() and (path.stat().st_uid != os.getuid() or path.stat().st_mode & 0o077)):
-        raise SystemExit("Unsafe database file permissions")
+    if os.geteuid() != 0:
+        raise SystemExit("Run the shared subscription panel with sudo -H so it uses the administrator database.")
+    path = prepare_database()
     with closing(sqlite3.connect(path)) as db:
         initialize_all(db)
         menu(db)
