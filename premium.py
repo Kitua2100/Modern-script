@@ -4,7 +4,6 @@ import os
 import re
 import sqlite3
 import time
-from pathlib import Path
 from datetime import date, datetime, time as midnight_time, timedelta, timezone
 from contextlib import closing
 from lib.accounts import initialize, create_account, list_accounts, change_account, search_accounts, expire_accounts
