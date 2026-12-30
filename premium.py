@@ -4,6 +4,7 @@ import os
 import getpass
 import re
 import sqlite3
+import subprocess
 import time
 from pathlib import Path
 from datetime import date, datetime, time as midnight_time, timedelta, timezone
@@ -62,13 +63,11 @@ def menu(db):
                     expires_at = int(time.time()) + minutes * 60
                 create_account(db, name, protocol, "premium" if choice == "1" else "trial", expires_at)
                 if protocol == "ssh":
-                    password = getpass.getpass("Set SSH password (12-256 characters): ")
-                    confirm = getpass.getpass("Confirm SSH password: ")
-                    if password != confirm:
-                        db.execute("DELETE FROM accounts WHERE username=?", (name,))
-                        db.commit()
-                        raise ValueError("Passwords do not match")
                     try:
+                        password = getpass.getpass("Set SSH password (12-256 characters): ")
+                        confirm = getpass.getpass("Confirm SSH password: ")
+                        if password != confirm:
+                            raise ValueError("Passwords do not match")
                         create_password_account(db, name, password)
                         with db:
                             db.execute("UPDATE accounts SET enabled=1 WHERE username=?", (name,))
@@ -146,10 +145,12 @@ def menu(db):
                 if password != confirm:
                     raise ValueError("Passwords do not match")
                 change_password(db, name, password)
+                with db:
+                    db.execute("INSERT INTO account_audit(username, action, occurred_at) VALUES (?, 'password_change', ?)", (name, int(time.time())))
                 print("SSH password changed.")
             else:
                 print("Invalid selection")
-        except (ValueError, sqlite3.Error, OverflowError, OSError, RuntimeError, __import__('subprocess').SubprocessError) as exc:
+        except (ValueError, sqlite3.Error, OverflowError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
             print("Operation failed:", exc)
         except (EOFError, KeyboardInterrupt):
             return
