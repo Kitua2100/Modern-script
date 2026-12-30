@@ -100,8 +100,10 @@ def change_password(db, username, password):
     _root()
     password = validate_password(password)
     name, _ = _owned(db, username)
-    _run(["/usr/sbin/chpasswd"], input_text=f"{name}:{password}\n")
-
+    was_locked = _is_locked(name)
+    _run(["/usr/sbin/chpasswd"], input_text=f"{name}:{password}\\n")
+    if was_locked:
+        _run(["/usr/sbin/passwd", "-l", name)
 
 def suspend_account(db, username):
     _root()
