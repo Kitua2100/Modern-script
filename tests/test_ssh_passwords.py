@@ -52,6 +52,53 @@ class PasswordSSHTests(unittest.TestCase):
         self.assertEqual(run.call_args_list[1].args[0], ["/usr/sbin/passwd", "-l", "msvpn_alice"])
         self.assertEqual(run.call_args_list[-1].args[0], ["/usr/sbin/passwd", "-u", "msvpn_alice"])
 
+    def test_suspend_locks_and_disconnects_verified_user(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        identity = {"uid": 1001, "status": "policy-compatible"}
+        with patch("lib.ssh_passwords._root"), \
+             patch("lib.ssh_passwords._owned", return_value=("msvpn_alice", identity)), \
+             patch("lib.ssh_passwords._is_locked", return_value=False), \
+             patch("lib.ssh_passwords._run") as run, \
+             patch("lib.ssh_passwords.disconnect_workers", return_value=1) as disconnect:
+            count = __import__("lib.ssh_passwords", fromlist=["suspend_account"]).suspend_account(db, "alice")
+        self.assertEqual(count, 1)
+        self.assertEqual(run.call_args.args[0], ["/usr/sbin/passwd", "-l", "msvpn_alice"])
+        disconnect.assert_called_once_with({1001})
+
+    def test_renewal_updates_linux_shadow_expiry(self):
+        from lib.ssh_passwords import update_expiry
+        from datetime import datetime, timedelta
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        expiry = int(time.time()) + 86400
+        expected = (datetime.fromtimestamp(expiry).date() + timedelta(days=1)).isoformat()
+        with patch("lib.ssh_passwords._root"), \
+             patch("lib.ssh_passwords._owned", return_value=("msvpn_alice", {})), \
+             patch("lib.ssh_passwords._run") as run:
+            update_expiry(db, "alice", expiry)
+        self.assertEqual(run.call_args.args[0], ["/usr/sbin/chage", "--expiredate", expected, "msvpn_alice"])
+
+    def test_delete_removes_only_verified_managed_identity(self):
+        from lib.ssh_passwords import delete_account
+        from lib.ssh_ownership import initialize_ownership
+        from lib.accounts import initialize
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        initialize(db)
+        initialize_ownership(db)
+        db.execute("INSERT INTO accounts VALUES ('alice','ssh','premium',9999999999,0,1)")
+        db.execute("INSERT INTO ssh_ownership VALUES ('alice','msvpn_alice',1001)")
+        identity = {"uid": 1001, "status": "policy-compatible"}
+        with patch("lib.ssh_passwords._root"), \
+             patch("lib.ssh_passwords._owned", return_value=("msvpn_alice", identity)), \
+             patch("lib.ssh_passwords._run") as run, \
+             patch("lib.ssh_passwords.disconnect_workers", return_value=1):
+            delete_account(db, "alice")
+        self.assertEqual(run.call_args.args[0], ["/usr/sbin/userdel", "msvpn_alice"])
+        self.assertIsNone(db.execute("SELECT 1 FROM accounts WHERE username='alice'").fetchone())
+        self.assertIsNone(db.execute("SELECT 1 FROM ssh_ownership WHERE username='alice'").fetchone())
+
     def test_reactivation_rejects_expired_account(self):
         db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)
