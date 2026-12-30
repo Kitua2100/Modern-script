@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local subscription management preview; no VPN access is provisioned."""
+"""Premium and trial subscription management with managed SSH lifecycle."""
 import os
 import getpass
 import re
@@ -143,7 +143,7 @@ def menu(db):
                 print("SSH password changed.")
             else:
                 print("Invalid selection")
-        except (ValueError, sqlite3.Error, OverflowError) as exc:
+        except (ValueError, sqlite3.Error, OverflowError, OSError, RuntimeError, __import__('subprocess').SubprocessError) as exc:
             print("Operation failed:", exc)
         except (EOFError, KeyboardInterrupt):
             return
