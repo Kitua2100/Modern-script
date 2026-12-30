@@ -33,7 +33,7 @@ class AccountsTest(unittest.TestCase):
         expiry = int(time.time()) + 3600
         create_account(self.db, "alice", "ssh", "premium", expiry)
         change_account(self.db, "alice", "activate")
-        self.assertEqual(list_accounts(self.db)[0][-1], "enabled (metadata only)")
+        self.assertEqual(list_accounts(self.db)[0][-1], "enabled")
         change_account(self.db, "alice", "deactivate")
         change_account(self.db, "alice", "renew", expiry + 3600)
         self.assertEqual(search_accounts(self.db, "ALI")[0][3], expiry + 3600)
