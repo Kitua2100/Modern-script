@@ -57,8 +57,8 @@ def main():
                 change_account(db, args.username, "deactivate")
                 print(f"SSH account suspended; disconnected {disconnected} worker(s).")
             elif args.action == "activate":
-                reactivate_account(db, args.username)
                 change_account(db, args.username, "activate")
+                reactivate_account(db, args.username)
                 print("SSH account reactivated.")
             elif args.action == "delete":
                 if input("Type DELETE to confirm: ") != "DELETE":
