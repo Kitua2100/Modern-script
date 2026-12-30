@@ -48,6 +48,9 @@ def main():
                 if password != confirm:
                     raise ValueError("Passwords do not match")
                 change_password(db, args.username, password)
+                with db:
+                    db.execute("INSERT INTO account_audit(username, action, occurred_at) VALUES (?, 'password_change', ?)",
+                               (args.username, int(time.time())))
                 print("SSH password updated.")
             elif args.action == "suspend":
                 disconnected = suspend_account(db, args.username)
