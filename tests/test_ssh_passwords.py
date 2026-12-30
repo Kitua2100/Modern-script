@@ -49,6 +49,7 @@ class PasswordSSHTests(unittest.TestCase):
         self.assertIn("msvpn_alice", useradd.call_args.args[0])
         self.assertEqual(run.call_args_list[0].args[0], ["/usr/sbin/chpasswd"])
         self.assertEqual(run.call_args_list[0].kwargs["input_text"], "msvpn_alice:a secure password phrase\n")
+        self.assertEqual(run.call_args_list[1].args[0], ["/usr/sbin/passwd", "-l", "msvpn_alice"])
         self.assertEqual(run.call_args_list[-1].args[0], ["/usr/sbin/passwd", "-u", "msvpn_alice"])
 
     def test_reactivation_rejects_expired_account(self):
