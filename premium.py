@@ -74,8 +74,16 @@ def menu(db):
                             db.execute("INSERT INTO account_audit(username, action, occurred_at) VALUES (?, 'create_ssh', ?)", (name, int(time.time())))
                         print("SSH account created and enabled.")
                     except BaseException:
-                        with db:
-                            db.execute("DELETE FROM accounts WHERE username=?", (name,))
+                        if db.execute("SELECT 1 FROM ssh_ownership WHERE username=?", (name,)).fetchone():
+                            try:
+                                delete_account(db, name)
+                            except Exception:
+                                # Keep the subscription disabled so reconciliation fails closed.
+                                with db:
+                                    db.execute("UPDATE accounts SET enabled=0 WHERE username=?", (name,))
+                        else:
+                            with db:
+                                db.execute("DELETE FROM accounts WHERE username=?", (name,))
                         raise
                 else:
                     print("Subscription metadata record created; protocol access is not provisioned by this action.")
