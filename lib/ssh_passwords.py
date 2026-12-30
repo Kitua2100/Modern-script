@@ -49,7 +49,7 @@ def _is_locked(username):
     fields = result.stdout.split()
     if len(fields) < 2 or fields[1] not in ("L", "P", "NP"):
         raise RuntimeError("Could not determine SSH password lock state")
-    return fields[1] == "L"
+    return fields[1] in ("L", "NP")
 
 
 def create_password_account(db, username, password):
