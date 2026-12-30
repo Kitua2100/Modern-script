@@ -73,7 +73,7 @@ def menu(db):
                             db.execute("UPDATE accounts SET enabled=1 WHERE username=?", (name,))
                             db.execute("INSERT INTO account_audit(username, action, occurred_at) VALUES (?, 'create_ssh', ?)", (name, int(time.time())))
                         print("SSH account created and enabled.")
-                    except Exception:
+                    except BaseException:
                         with db:
                             db.execute("DELETE FROM accounts WHERE username=?", (name,))
                         raise
