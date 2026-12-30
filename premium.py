@@ -20,7 +20,7 @@ from lib.integration_report import integration_report
 from lib.vmess_accounts import ensure_credential, connection_link
 
 def show(rows):
-    print("Username | Protocol | Type | Expiry (UTC) | Desired status")
+    print("Username | Protocol | Type | Expiry (UTC) | Status")
     for name, protocol, kind, expiry, status in rows:
         print(name, protocol, kind, datetime.fromtimestamp(expiry, timezone.utc).isoformat(), status, sep=" | ")
 
