@@ -119,7 +119,8 @@ def reactivate_account(db, username, now=None):
     if row is None:
         raise ValueError("Subscription not found")
     validate_subscription(row[0], 1, row[2], now=now)
-    _run(["/usr/sbin/passwd", "-u", name])
+    if _is_locked(name):
+        _run(["/usr/sbin/passwd", "-u", name])
 
 
 def update_expiry(db, username, expires_at):
