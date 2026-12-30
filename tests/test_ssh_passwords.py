@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from lib.ssh_passwords import (
     validate_password, change_password, reactivate_account,
-    create_password_account,
+    create_password_account, suspend_account, update_expiry, delete_account,
 )
 
 
@@ -61,13 +61,12 @@ class PasswordSSHTests(unittest.TestCase):
              patch("lib.ssh_passwords._is_locked", return_value=False), \
              patch("lib.ssh_passwords._run") as run, \
              patch("lib.ssh_passwords.disconnect_workers", return_value=1) as disconnect:
-            count = __import__("lib.ssh_passwords", fromlist=["suspend_account"]).suspend_account(db, "alice")
+            count = suspend_account(db, "alice")
         self.assertEqual(count, 1)
         self.assertEqual(run.call_args.args[0], ["/usr/sbin/passwd", "-l", "msvpn_alice"])
         disconnect.assert_called_once_with({1001})
 
     def test_renewal_updates_linux_shadow_expiry(self):
-        from lib.ssh_passwords import update_expiry
         from datetime import datetime, timedelta
         db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)
@@ -80,7 +79,6 @@ class PasswordSSHTests(unittest.TestCase):
         self.assertEqual(run.call_args.args[0], ["/usr/sbin/chage", "--expiredate", expected, "msvpn_alice"])
 
     def test_delete_removes_only_verified_managed_identity(self):
-        from lib.ssh_passwords import delete_account
         from lib.ssh_ownership import initialize_ownership
         from lib.accounts import initialize
         db = sqlite3.connect(":memory:")
