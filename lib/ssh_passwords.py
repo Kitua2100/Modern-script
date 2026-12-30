@@ -39,9 +39,17 @@ def _owned(db, username):
 
 
 def _run(args, *, input_text=None):
-    subprocess.run(args, input=input_text, text=True, check=True, timeout=30,
-                   stdin=None if input_text is not None else subprocess.DEVNULL,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    return subprocess.run(args, input=input_text, text=True, check=True, timeout=30,
+                          stdin=None if input_text is not None else subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
+def _is_locked(username):
+    result = _run(["/usr/sbin/passwd", "-S", username])
+    fields = result.stdout.split()
+    if len(fields) < 2 or fields[1] not in ("L", "P", "NP"):
+        raise RuntimeError("Could not determine SSH password lock state")
+    return fields[1] == "L"
 
 
 def create_password_account(db, username, password):
@@ -98,7 +106,8 @@ def change_password(db, username, password):
 def suspend_account(db, username):
     _root()
     name, identity = _owned(db, username)
-    _run(["/usr/sbin/passwd", "-l", name])
+    if not _is_locked(name):
+        _run(["/usr/sbin/passwd", "-l", name])
     disconnected = disconnect_workers({identity["uid"]})
     return disconnected
 
@@ -151,8 +160,9 @@ def reconcile_accounts(db, now=None):
     for (username,) in rows:
         try:
             name, identity = _owned(db, username)
-            _run(["/usr/sbin/passwd", "-l", name])
-            locked += 1
+            if not _is_locked(name):
+                _run(["/usr/sbin/passwd", "-l", name])
+                locked += 1
             uids.add(identity["uid"])
         except (ValueError, FileNotFoundError, subprocess.SubprocessError, OSError):
             skipped.append(username)
