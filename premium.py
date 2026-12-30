@@ -72,6 +72,7 @@ def menu(db):
                         with db:
                             db.execute("UPDATE accounts SET enabled=1 WHERE username=?", (name,))
                             db.execute("INSERT INTO account_audit(username, action, occurred_at) VALUES (?, 'create_ssh', ?)", (name, int(time.time())))
+                        reactivate_account(db, name)
                         print("SSH account created and enabled. Login username:", "msvpn_" + name)
                     except BaseException:
                         if db.execute("SELECT 1 FROM ssh_ownership WHERE username=?", (name,)).fetchone():
@@ -105,7 +106,7 @@ def menu(db):
                     if action == "renew":
                         update_expiry(db, name, expiry)
                     elif action == "activate":
-                        reactivate_account(db, name)
+                        pass
                     elif action == "deactivate":
                         signaled = suspend_account(db, name)
                         print("Disconnected SSH workers:", signaled)
@@ -116,7 +117,7 @@ def menu(db):
                         print("Managed SSH Linux identity and subscription deleted.")
                         continue
                 change_account(db, name, action, expiry)
-                if protocol_row[0] == "ssh" and action == "renew" and protocol_row[1] == 1:
+                if protocol_row[0] == "ssh" and (action == "activate" or (action == "renew" and protocol_row[1] == 1)):
                     reactivate_account(db, name)
                 print("SSH host access and subscription updated." if protocol_row[0] == "ssh" else "Subscription metadata updated; protocol access unchanged.")
             elif choice == "7":
