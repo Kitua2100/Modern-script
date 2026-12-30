@@ -39,7 +39,6 @@ class PasswordSSHTests(unittest.TestCase):
         db.execute("INSERT INTO accounts VALUES ('alice','ssh',?)", (int(time.time()) + 3600,))
         identity = {"name": "msvpn_alice", "uid": 1001, "status": "policy-compatible"}
         with patch("lib.ssh_passwords._root"), \
-             patch("lib.ssh_passwords.initialize_ownership"), \
              patch("lib.ssh_passwords.grp.getgrnam", return_value=SimpleNamespace(gr_mem=[])), \
              patch("lib.ssh_passwords.os.path.isfile", return_value=True), \
              patch("lib.ssh_passwords.inspect_identity", side_effect=[{"status": "absent"}, identity]), \
