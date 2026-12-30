@@ -3,7 +3,7 @@
 Passwords are accepted only in memory and passed to chpasswd over stdin.
 They are never written to the subscription database, audit trail, argv, or logs.
 """
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 import grp
 import os
 import subprocess
@@ -79,7 +79,7 @@ def create_password_account(db, username, password):
         identity = inspect_identity(username)
         register_created_identity(db, username, identity)
         # Shadow expiry is a coarse guard; the timer enforces the exact UTC expiry.
-        shadow_expiry = datetime.fromtimestamp(row[1], timezone.utc).date() + timedelta(days=1)
+        shadow_expiry = datetime.fromtimestamp(row[1]).date() + timedelta(days=1)
         _run(["/usr/sbin/chage", "--expiredate", shadow_expiry.isoformat(), name])
         # Newly created users become usable only after ownership and expiry are recorded.
         _run(["/usr/sbin/passwd", "-u", name])
@@ -132,7 +132,7 @@ def update_expiry(db, username, expires_at):
         raise ValueError("Expiry must be in the future")
     # Shadow expiry is a coarse safety net; the reconciler enforces the exact
     # UTC timestamp and disconnects existing sessions at its next run.
-    expiry_date = datetime.fromtimestamp(expires_at, timezone.utc).date()
+    expiry_date = datetime.fromtimestamp(expires_at).date()
     shadow_date = (expiry_date + timedelta(days=1)).isoformat()
     _run(["/usr/sbin/chage", "--expiredate", shadow_date, name])
 
