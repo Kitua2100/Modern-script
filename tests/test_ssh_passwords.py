@@ -101,7 +101,7 @@ class PasswordSSHTests(unittest.TestCase):
         db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)
         db.execute("CREATE TABLE accounts(username, protocol, enabled, expires_at)")
-        db.execute("INSERT INTO accounts VALUES ('alice','ssh',0,100)")
+        db.execute("INSERT INTO accounts VALUES ('alice','ssh',1,100)")
         with patch("lib.ssh_passwords._root"), \
              patch("lib.ssh_passwords._owned", return_value=("msvpn_alice", {})), \
              patch("lib.ssh_passwords._is_locked", return_value=True), \
