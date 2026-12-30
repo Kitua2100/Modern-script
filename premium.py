@@ -72,7 +72,7 @@ def menu(db):
                         with db:
                             db.execute("UPDATE accounts SET enabled=1 WHERE username=?", (name,))
                             db.execute("INSERT INTO account_audit(username, action, occurred_at) VALUES (?, 'create_ssh', ?)", (name, int(time.time())))
-                        print("SSH account created and enabled.")
+                        print("SSH account created and enabled. Login username:", "msvpn_" + name)
                     except BaseException:
                         if db.execute("SELECT 1 FROM ssh_ownership WHERE username=?", (name,)).fetchone():
                             try:
