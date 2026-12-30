@@ -1,5 +1,5 @@
 [Unit]
-Description=Revoke inactive Modern-script SSH access
+Description=Lock inactive Modern-script password SSH accounts
 ConditionPathExists=/root/.modern-script/accounts.db
 ConditionPathIsDirectory=/etc/modern-script
 
@@ -9,6 +9,6 @@ ExecStart=/usr/bin/python3 -B /opt/modern-script/deployment/manage-ssh.py reconc
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
-ReadWritePaths=/etc/shadow /etc/.pwd.lock /root/.modern-script
+ReadWritePaths=/etc /root/.modern-script
 CapabilityBoundingSet=CAP_KILL CAP_SYS_PTRACE
 UMask=0077
