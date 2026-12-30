@@ -51,7 +51,8 @@ class PasswordSSHTests(unittest.TestCase):
         self.assertEqual(run.call_args_list[0].args[0], ["/usr/sbin/chpasswd"])
         self.assertEqual(run.call_args_list[0].kwargs["input_text"], "msvpn_alice:a secure password phrase\n")
         self.assertEqual(run.call_args_list[1].args[0], ["/usr/sbin/passwd", "-l", "msvpn_alice"])
-        self.assertEqual(run.call_args_list[-1].args[0], ["/usr/sbin/passwd", "-u", "msvpn_alice"])
+        self.assertEqual(run.call_args_list[2].args[0][:3], ["/usr/sbin/chage", "--expiredate"])
+        self.assertEqual(run.call_count, 3)  # No unlock before subscription activation
 
     def test_suspend_locks_and_disconnects_verified_user(self):
         db = sqlite3.connect(":memory:")
