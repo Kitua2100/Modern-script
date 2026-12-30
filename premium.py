@@ -13,7 +13,7 @@ from lib.accounts import initialize, create_account, list_accounts, change_accou
 from lib.database import initialize_all
 from lib.admin_views import dashboard_counts
 from lib.ssh_inspect import inspect_identity
-from lib.ssh_passwords import create_password_account, suspend_account, reactivate_account, update_expiry, delete_account
+from lib.ssh_passwords import create_password_account, suspend_account, reactivate_account, update_expiry, delete_account, reconcile_accounts
 from lib.readiness import show_readiness
 from lib.integration_report import integration_report
 from lib.vmess_accounts import ensure_credential, connection_link
@@ -91,7 +91,7 @@ def menu(db):
                     expiry = ask_expiry(max(int(time.time()), row[0]))
                 if action == "delete" and input("Type DELETE to confirm: ") != "DELETE":
                     continue
-                protocol_row = db.execute("SELECT protocol FROM accounts WHERE username=?", (name,)).fetchone()
+                protocol_row = db.execute("SELECT protocol, enabled FROM accounts WHERE username=?", (name,)).fetchone()
                 if protocol_row is None:
                     raise ValueError("Account not found")
                 if protocol_row[0] == "ssh":
@@ -109,6 +109,8 @@ def menu(db):
                         print("Managed SSH Linux identity and subscription deleted.")
                         continue
                 change_account(db, name, action, expiry)
+                if protocol_row[0] == "ssh" and action == "renew" and protocol_row[1] == 1:
+                    reactivate_account(db, name)
                 print("SSH host access and subscription updated." if protocol_row[0] == "ssh" else "Subscription metadata updated; protocol access unchanged.")
             elif choice == "7":
                 show(list_accounts(db))
@@ -118,6 +120,10 @@ def menu(db):
                 show([row for row in list_accounts(db) if row[-1] == "expired"])
             elif choice == "10":
                 print("Expired records disabled:", expire_accounts(db))
+                locked, skipped, disconnected = reconcile_accounts(db)
+                print(f"SSH accounts locked: {locked}; workers disconnected: {disconnected}")
+                if skipped:
+                    print("SSH accounts requiring ownership review:", ", ".join(skipped))
             elif choice == "11":
                 print("Desired subscription states:", dashboard_counts(db, int(time.time())))
             elif choice == "12":
