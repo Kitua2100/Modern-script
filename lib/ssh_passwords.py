@@ -83,7 +83,9 @@ def create_password_account(db, username, password):
         _run(["/usr/sbin/passwd", "-l", name])
         shadow_expiry = datetime.fromtimestamp(row[1]).date() + timedelta(days=1)
         _run(["/usr/sbin/chage", "--expiredate", shadow_expiry.isoformat(), name])
-        _run(["/usr/sbin/passwd", "-u", name])
+        # Keep the account locked until the caller commits enabled=1 and
+        # explicitly calls reactivate_account. This avoids a login window
+        # while the subscription is still disabled in SQLite.
         return identity
     except BaseException:
         # Remove only this newly-created identity. Keep ownership if cleanup
