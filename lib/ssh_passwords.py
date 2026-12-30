@@ -3,7 +3,7 @@
 Passwords are accepted only in memory and passed to chpasswd over stdin.
 They are never written to the subscription database, audit trail, argv, or logs.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import grp
 import os
 import subprocess
@@ -70,7 +70,10 @@ def create_password_account(db, username, password):
         _run(["/usr/sbin/chpasswd"], input_text=f"{name}:{password}\n")
         identity = inspect_identity(username)
         register_created_identity(db, username, identity)
-        # Newly created users become usable only after their ownership is recorded.
+        # Shadow expiry is a coarse guard; the timer enforces the exact UTC expiry.
+        shadow_expiry = datetime.fromtimestamp(row[1], timezone.utc).date() + timedelta(days=1)
+        _run(["/usr/sbin/chage", "--expiredate", shadow_expiry.isoformat(), name])
+        # Newly created users become usable only after ownership and expiry are recorded.
         _run(["/usr/sbin/passwd", "-u", name])
         return identity
     except Exception:
@@ -80,6 +83,8 @@ def create_password_account(db, username, password):
             _run(["/usr/sbin/userdel", name])
         except Exception:
             pass
+        with db:
+            db.execute("DELETE FROM ssh_ownership WHERE username=?", (username,))
         raise
 
 
@@ -116,7 +121,7 @@ def update_expiry(db, username, expires_at):
     # Shadow expiry is a coarse safety net; the reconciler enforces the exact
     # UTC timestamp and disconnects existing sessions at its next run.
     expiry_date = datetime.fromtimestamp(expires_at, timezone.utc).date()
-    shadow_date = expiry_date.isoformat()
+    shadow_date = (expiry_date + timedelta(days=1)).isoformat()
     _run(["/usr/sbin/chage", "--expiredate", shadow_date, name])
 
 
