@@ -1,7 +1,7 @@
 [Unit]
 Description=Revoke inactive Modern-script SSH access
 ConditionPathExists=/root/.modern-script/accounts.db
-ConditionPathIsDirectory=/etc/modern-script/ssh-keys
+ConditionPathIsDirectory=/etc/modern-script
 
 [Service]
 Type=oneshot
