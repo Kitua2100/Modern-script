@@ -75,24 +75,32 @@ def create_password_account(db, username, password):
                    check=True, timeout=30, stdin=subprocess.DEVNULL,
                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     try:
-        _run(["/usr/sbin/chpasswd"], input_text=f"{name}:{password}\n")
         identity = inspect_identity(username)
         register_created_identity(db, username, identity)
-        # Shadow expiry is a coarse guard; the timer enforces the exact UTC expiry.
+        _run(["/usr/sbin/chpasswd"], input_text=f"{name}:{password}\n")
+        # chpasswd may unlock a previously locked hash; immediately re-lock
+        # until ownership and expiry are fully configured.
+        _run(["/usr/sbin/passwd", "-l", name])
         shadow_expiry = datetime.fromtimestamp(row[1]).date() + timedelta(days=1)
         _run(["/usr/sbin/chage", "--expiredate", shadow_expiry.isoformat(), name])
-        # Newly created users become usable only after ownership and expiry are recorded.
         _run(["/usr/sbin/passwd", "-u", name])
         return identity
     except BaseException:
-        # Best-effort rollback only for the identity just created in this call.
+        # Remove only this newly-created identity. Keep ownership if cleanup
+        # cannot remove it so the reconciler can still lock it safely.
         try:
             _run(["/usr/sbin/passwd", "-l", name])
-            _run(["/usr/sbin/userdel", name])
         except Exception:
             pass
-        with db:
-            db.execute("DELETE FROM ssh_ownership WHERE username=?", (username,))
+        removed = False
+        try:
+            _run(["/usr/sbin/userdel", name])
+            removed = True
+        except Exception:
+            pass
+        if removed:
+            with db:
+                db.execute("DELETE FROM ssh_ownership WHERE username=?", (username,))
         raise
 
 
