@@ -108,9 +108,12 @@ def change_password(db, username, password):
     _root()
     password = validate_password(password)
     name, _ = _owned(db, username)
-    was_locked = _is_locked(name)
+    row = db.execute("SELECT protocol, enabled, expires_at FROM accounts WHERE username=?", (username,)).fetchone()
+    if row is None or row[0] != "ssh":
+        raise ValueError("SSH subscription not found")
+    must_remain_locked = row[1] != 1 or row[2] <= int(time.time()) or _is_locked(name)
     _run(["/usr/sbin/chpasswd"], input_text=f"{name}:{password}\n")
-    if was_locked:
+    if must_remain_locked:
         _run(["/usr/sbin/passwd", "-l", name])
 
 def suspend_account(db, username):
@@ -128,7 +131,7 @@ def reactivate_account(db, username, now=None):
     row = db.execute("SELECT protocol, enabled, expires_at FROM accounts WHERE username=?", (username,)).fetchone()
     if row is None:
         raise ValueError("Subscription not found")
-    validate_subscription(row[0], 1, row[2], now=now)
+    validate_subscription(row[0], row[1], row[2], now=now)
     if _is_locked(name):
         _run(["/usr/sbin/passwd", "-u", name])
 
