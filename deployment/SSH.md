@@ -45,7 +45,7 @@ under the dedicated `msvpn_clients` group, applies the restricted
 `/usr/sbin/nologin` shell, records its UID ownership, and applies an account
 expiry. The username presented to the SSH client is prefixed with `msvpn_`.
 
-The panel's SSH actions perform host operations:
+For an SSH identity created by an earlier key-only preview, use **Change SSH password** to set a password, then **Activate**. The panel only manages Linux identities already recorded in its ownership registry; it will not adopt unrelated system users.\n\nThe panel's SSH actions perform host operations:
 
 - Renew updates the subscription expiry and Linux shadow expiry.
 - Suspend locks the Linux password and disconnects verified SSH workers.
