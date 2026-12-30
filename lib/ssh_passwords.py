@@ -84,7 +84,7 @@ def create_password_account(db, username, password):
         # Newly created users become usable only after ownership and expiry are recorded.
         _run(["/usr/sbin/passwd", "-u", name])
         return identity
-    except Exception:
+    except BaseException:
         # Best-effort rollback only for the identity just created in this call.
         try:
             _run(["/usr/sbin/passwd", "-l", name])
