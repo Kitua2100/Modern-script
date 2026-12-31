@@ -28,19 +28,19 @@ def validate_pki_directory(path, *, owner_uid=0):
     return path
 
 
-def _easyrsa_binary(binary=EASYRSA):
+def _easyrsa_binary(binary=EASYRSA, *, owner_uid=0):
     binary = Path(binary)
     if not binary.is_absolute() or binary.is_symlink() or not binary.is_file() or not os.access(binary, os.X_OK):
         raise ValueError("Easy-RSA executable is unavailable or unsafe")
     info = binary.stat()
-    if info.st_uid != 0 or info.st_mode & 0o022:
+    if info.st_uid != owner_uid or info.st_mode & 0o022:
         raise PermissionError("Easy-RSA executable must be root-owned and not writable by group or others")
     return str(binary)
 
 
 def run_easyrsa(pki_dir, arguments, *, runner=subprocess.run, binary=EASYRSA, owner_uid=0):
     pki = validate_pki_directory(pki_dir, owner_uid=owner_uid)
-    executable = _easyrsa_binary(binary)
+    executable = _easyrsa_binary(binary, owner_uid=owner_uid)
     if not arguments or any(not isinstance(item, str) or not item for item in arguments):
         raise ValueError("Invalid Easy-RSA operation")
     env = os.environ.copy()
