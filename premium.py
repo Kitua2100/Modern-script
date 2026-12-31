@@ -38,16 +38,6 @@ def require_trusted_checkout():
                 )
 
 
-from lib.accounts import initialize, create_account, list_accounts, change_account, search_accounts, expire_accounts
-
-from lib.database import initialize_all
-from lib.admin_views import dashboard_counts
-from lib.ssh_inspect import inspect_identity
-from lib.readiness import show_readiness
-from lib.integration_report import integration_report
-from lib.vmess_accounts import ensure_credential, connection_link
-from lib.database_path import prepare_database
-
 def show(rows):
     print("Username | Protocol | Type | Expiry (UTC) | Desired status")
     for name, protocol, kind, expiry, status in rows:
@@ -71,6 +61,12 @@ def ask_expiry(start):
     return premium_expiry(input("Validity in days (1-3650) or last valid UTC date (YYYY-MM-DD): ").strip(), start)
 
 def menu(db):
+    from lib.accounts import create_account, list_accounts, change_account, search_accounts, expire_accounts
+    from lib.admin_views import dashboard_counts
+    from lib.ssh_inspect import inspect_identity
+    from lib.readiness import show_readiness
+    from lib.integration_report import integration_report
+    from lib.vmess_accounts import ensure_credential, connection_link
     while True:
         print("\nFRANCIS TECHNOLOGIES KENYA — Premium management preview")
         print("Developer WhatsApp: +254717640862")
@@ -138,6 +134,8 @@ def main():
     if os.geteuid() != 0:
         raise SystemExit("Run the shared subscription panel with sudo -H so it uses the administrator database.")
     require_trusted_checkout()
+    from lib.database import initialize_all
+    from lib.database_path import prepare_database
     path = prepare_database()
     with closing(sqlite3.connect(path)) as db:
         initialize_all(db)
