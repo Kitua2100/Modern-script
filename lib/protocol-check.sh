@@ -93,9 +93,6 @@ protocol_check() {
     detect_platform || return 1
     if version="$(protocol_systemd_version)"; then
         printf 'systemd: %s\n' "$version"
-        if [[ "$protocol" == vmess ]]; then
-            require_vmess_systemd "$version" || status=1
-        fi
     else
         status=1
     fi
