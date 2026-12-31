@@ -16,7 +16,7 @@ class WireGuardPeerRegistryTests(unittest.TestCase):
         self.db.close()
 
     def test_peer_registration_is_stable(self):
-        key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        key = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
         first = register_wireguard_peer(self.db, "alice", key, "10.83.0.2")
         self.assertEqual(register_wireguard_peer(self.db, "alice", key, "10.83.0.2"), first)
         self.assertEqual(first, (key, "10.83.0.2"))
@@ -38,8 +38,8 @@ class WireGuardPeerRegistryTests(unittest.TestCase):
 
     def test_rejects_wrong_protocol_and_duplicate_address(self):
         create_account(self.db, "bob", "vmess", "premium", self.expiry)
-        key1 = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-        key2 = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+        key1 = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+        key2 = "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
         with self.assertRaises(ValueError):
             register_wireguard_peer(self.db, "bob", key1, "10.83.0.3")
         register_wireguard_peer(self.db, "alice", key1, "10.83.0.2")
