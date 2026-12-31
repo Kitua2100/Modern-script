@@ -31,5 +31,18 @@ func encryptSecret(key,plain []byte)([]byte,error){block,err:=aes.NewCipher(key)
 func decryptSecret(key,data []byte)([]byte,error){block,err:=aes.NewCipher(key);if err!=nil{return nil,err};g,err:=cipher.NewGCM(block);if err!=nil{return nil,err};if len(data)<g.NonceSize(){return nil,fmt.Errorf("invalid encrypted MFA secret")};return g.Open(nil,data[:g.NonceSize()],data[g.NonceSize():],nil)}
 func newTOTPSecret()(string,error){b:=make([]byte,20);if _,err:=rand.Read(b);err!=nil{return "",err};return base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b),nil}
 func totpCode(secret string,at time.Time)(string,error){raw,err:=base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(strings.ToUpper(secret));if err!=nil{return "",err};counter:=uint64(at.Unix()/30);msg:=make([]byte,8);binary.BigEndian.PutUint64(msg,counter);m:=hmac.New(sha1.New,raw);_,_=m.Write(msg);sum:=m.Sum(nil);off:=sum[len(sum)-1]&0x0f;v:=(binary.BigEndian.Uint32(sum[off:off+4])&0x7fffffff)%1000000;return fmt.Sprintf("%06d",v),nil}
-func verifyTOTP(secret,code string,now time.Time)bool{if len(code)!=6{return false};for d:=-1;d<=1;d++{want,err:=totpCode(secret,now.Add(time.Duration(d)*30*time.Second));if err==nil&&hmac.Equal([]byte(want),[]byte(code)){return true}};return false}
+
+// matchingTOTPStep returns the exact accepted counter so callers can persist it
+// and reject reuse, including reuse during the +/- one-step clock-skew window.
+func matchingTOTPStep(secret,code string,now time.Time)(int64,bool){
+	if len(code)!=6{return 0,false}
+	current:=now.Unix()/30
+	for d:=int64(1);d>=-1;d--{
+		step:=current+d;if step<0{continue}
+		want,err:=totpCode(secret,time.Unix(step*30,0).UTC())
+		if err==nil&&hmac.Equal([]byte(want),[]byte(code)){return step,true}
+	}
+	return 0,false
+}
+func verifyTOTP(secret,code string,now time.Time)bool{_,ok:=matchingTOTPStep(secret,code,now);return ok}
 func totpURI(secret,username string)string{return "otpauth://totp/Modern%20Script:"+username+"?secret="+secret+"&issuer=Modern%20Script&algorithm=SHA1&digits=6&period=30"}

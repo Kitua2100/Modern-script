@@ -52,3 +52,66 @@ func TestProtectedEndpointRejectsMissingSession(t *testing.T){
 	rec:=httptest.NewRecorder();NewMuxWithAuth(&auth.Service{Store:db}).ServeHTTP(rec,httptest.NewRequest(http.MethodGet,"/api/v1/auth/me",nil))
 	if rec.Code!=http.StatusUnauthorized{t.Fatalf("status=%d",rec.Code)}
 }
+
+
+func TestRBACIsEnforcedByProtectedEndpoints(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "rbac.db"))
+	if err != nil { t.Fatal(err) }
+	defer db.Close()
+	svc := &auth.Service{Store: db}
+	ctx := context.Background()
+	admin, err := svc.CreateFirstAdministrator(ctx, "rbacadmin", "a sufficiently long administrator password")
+	if err != nil { t.Fatal(err) }
+	if err = svc.CreateAdministrator(ctx, admin.ID, "rbacviewer", "a sufficiently long viewer password", "viewer"); err != nil { t.Fatal(err) }
+	if err = svc.CreateAdministrator(ctx, admin.ID, "rbacoperator", "a sufficiently long operator password", "operator"); err != nil { t.Fatal(err) }
+
+	handler := NewServer(Config{Auth: svc, LoginLimiter: auth.NewLoginLimiter(), SecureCookies: false, RequireMFA: false}).Handler()
+	cases := []struct {
+		username, password string
+		path string
+		want int
+	}{
+		{"rbacviewer", "a sufficiently long viewer password", "/api/v1/host", http.StatusOK},
+		{"rbacviewer", "a sufficiently long viewer password", "/api/v1/admins", http.StatusForbidden},
+		{"rbacviewer", "a sufficiently long viewer password", "/api/v1/audit", http.StatusForbidden},
+		{"rbacoperator", "a sufficiently long operator password", "/api/v1/host", http.StatusOK},
+		{"rbacoperator", "a sufficiently long operator password", "/api/v1/admins", http.StatusForbidden},
+		{"rbacoperator", "a sufficiently long operator password", "/api/v1/audit", http.StatusForbidden},
+		{"rbacadmin", "a sufficiently long administrator password", "/api/v1/admins", http.StatusOK},
+		{"rbacadmin", "a sufficiently long administrator password", "/api/v1/audit", http.StatusOK},
+	}
+	for _, tc := range cases {
+		t.Run(tc.username+tc.path, func(t *testing.T) {
+			_, session, authErr := svc.Authenticate(ctx, tc.username, tc.password)
+			if authErr != nil { t.Fatal(authErr) }
+			req := httptest.NewRequest(http.MethodGet, "http://example.test"+tc.path, nil)
+			req.AddCookie(&http.Cookie{Name: "modern_script_session", Value: session.Token})
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != tc.want { t.Fatalf("status=%d want=%d body=%s", rec.Code, tc.want, rec.Body.String()) }
+		})
+	}
+}
+
+func TestCSRFRejectsMissingAndMismatchedTokens(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "csrf.db"))
+	if err != nil { t.Fatal(err) }
+	defer db.Close()
+	svc := &auth.Service{Store: db}
+	if _, err = svc.CreateFirstAdministrator(context.Background(), "csrfadmin", "a sufficiently long csrf test password"); err != nil { t.Fatal(err) }
+	_, session, err := svc.Authenticate(context.Background(), "csrfadmin", "a sufficiently long csrf test password")
+	if err != nil { t.Fatal(err) }
+	handler := NewServer(Config{Auth: svc, LoginLimiter: auth.NewLoginLimiter(), SecureCookies: false}).Handler()
+	for _, token := range []string{"", "not-the-cookie-token"} {
+		req := httptest.NewRequest(http.MethodPost, "http://example.test/api/v1/auth/logout", strings.NewReader("{}"))
+		req.Header.Set("Origin", "http://example.test")
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-CSRF-Token", token)
+		req.AddCookie(&http.Cookie{Name: "modern_script_session", Value: session.Token})
+		req.AddCookie(&http.Cookie{Name: "modern_script_csrf", Value: "expected-cookie-token"})
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden { t.Fatalf("CSRF token %q status=%d want=%d", token, rec.Code, http.StatusForbidden) }
+		if _, err = svc.AuthenticateSession(context.Background(), session.Token); err != nil { t.Fatalf("CSRF rejection revoked session: %v", err) }
+	}
+}

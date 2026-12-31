@@ -36,8 +36,8 @@ type passwordChangeRequest struct { CurrentPassword string `json:"current_passwo
 type recoveryCodesRequest struct { Password string `json:"password"`; OTP string `json:"otp"` }
 
 func NewMux() http.Handler { return NewServer(Config{}).Handler() }
-func NewMuxWithAuth(service *auth.Service) http.Handler { return NewServer(Config{Auth:service,LoginLimiter:auth.NewLoginLimiter(),SecureCookies:true}).Handler() }
-func NewServer(cfg Config)*Server{if cfg.LoginLimiter==nil{cfg.LoginLimiter=auth.NewLoginLimiter()};s:=&Server{cfg:cfg,mux:http.NewServeMux()};s.routes();return s}
+func NewMuxWithAuth(service *auth.Service) http.Handler { return NewServer(Config{Auth:service,LoginLimiter:auth.NewLoginLimiter(service.Store),SecureCookies:true}).Handler() }
+func NewServer(cfg Config)*Server{if cfg.LoginLimiter==nil{if cfg.Auth!=nil{cfg.LoginLimiter=auth.NewLoginLimiter(cfg.Auth.Store)}else{cfg.LoginLimiter=auth.NewLoginLimiter()}};s:=&Server{cfg:cfg,mux:http.NewServeMux()};s.routes();return s}
 func(s *Server)Handler()http.Handler{return s.securityHeaders(s.mux)}
 func(s *Server)routes(){
 	m:=s.mux;m.HandleFunc("GET /healthz",s.health);m.HandleFunc("GET /readyz",s.health)
