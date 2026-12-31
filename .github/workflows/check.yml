@@ -34,6 +34,7 @@ jobs:
       - name: Check base installer syntax and plan
         run: |
           bash -n lib/install.sh
+          bash -n deployment/install-vmess.sh
           bash genz.sh --plan
 
   os-compatibility:
@@ -51,9 +52,14 @@ jobs:
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" -w /src "$VPS_TEST_IMAGE" bash -ec '
               apt-get update
-              apt-get install -y --no-install-recommends python3 ca-certificates
+              apt-get install -y --no-install-recommends python3 ca-certificates systemd passwd
               source lib/platform.sh
               detect_platform
               bash genz.sh --plan
+              printf "%s\\n" "#!/bin/sh" "exit 0" > /usr/local/bin/xray
+              chmod 0755 /usr/local/bin/xray
+              groupadd --system modern-vmess
+              useradd --system --gid modern-vmess --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin modern-vmess
+              systemd-analyze verify deployment/modern-vmess.service
               PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
             '

@@ -5,10 +5,10 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-DynamicUser=yes
-ExecStartPre=/usr/local/bin/xray run -test -config ${CREDENTIALS_DIRECTORY}/config.json
-ExecStart=/usr/local/bin/xray run -config ${CREDENTIALS_DIRECTORY}/config.json
-LoadCredential=config.json:/etc/modern-vmess/config.json
+User=modern-vmess
+Group=modern-vmess
+ExecStartPre=/usr/local/bin/xray run -test -config /etc/modern-vmess/config.json
+ExecStart=/usr/local/bin/xray run -config /etc/modern-vmess/config.json
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=yes

@@ -11,5 +11,5 @@ for package in openssh-server dropbear nginx haproxy certbot openvpn easy-rsa wi
     candidate="$(LC_ALL=C apt-cache policy "$package" | awk '/Candidate:/ {print $2; exit}')"
     printf '%-24s %s\n' "$package" "${candidate:-unknown}"
 done
-echo "Systemd credential support requires systemd 247 or later."
+echo "VMess uses a dedicated service identity and does not require systemd LoadCredential support."
 echo "Package availability does not establish runtime compatibility."
