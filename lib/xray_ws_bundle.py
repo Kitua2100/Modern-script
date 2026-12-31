@@ -23,6 +23,8 @@ def build_ws_bundle(domain, credentials, *, split_nginx=False):
             raise ValueError(f"Provide a {protocol} username-to-credential object")
         if len(set(clients.values())) != len(clients):
             raise ValueError(f"Each {protocol} credential must be unique")
+        if not clients:
+            continue
         inbound = candidate_inbound(protocol, port, clients.items())
         inbound["streamSettings"] = websocket_settings(path)
         inbounds.append(inbound)
