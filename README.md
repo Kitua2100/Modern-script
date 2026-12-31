@@ -50,7 +50,7 @@ and subscription panel. For the optional base package installer, review
 | VMess, VLESS, and Trojan over WebSocket | [WebSocket, Nginx, and certificate setup](deployment/ORACLE-TEST.md#xray-websocket-and-nginx) |
 | VLESS and Trojan over direct TLS | [Direct TLS setup](deployment/XRAY-TLS.md) |
 | Password-based SSH forwarding | [Managed SSH setup](deployment/SSH.md) |
-| OpenVPN TCP and UDP | [Subscription authentication and expiry](deployment/OPENVPN-ACCOUNT-LIFECYCLE.md) |
+| OpenVPN TCP and UDP | [Subscription authentication, expiry and session cleanup](deployment/OPENVPN-ACCOUNT-LIFECYCLE.md) |
 | WireGuard | [WireGuard peer profiles and managed lifecycle](deployment/WIREGUARD.md) |
 | Shadowsocks TCP and UDP | [Managed Shadowsocks accounts](deployment/SHADOWSOCKS-ACCOUNT-LIFECYCLE.md) |
 

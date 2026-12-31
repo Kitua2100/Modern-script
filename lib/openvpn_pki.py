@@ -114,6 +114,31 @@ def revoke_client(pki_dir, name, *, runner=subprocess.run, binary=EASYRSA, owner
     return crl
 
 
+
+def reload_openvpn_instances(*, runner=subprocess.run):
+    """Restart only Modern-script OpenVPN listeners so they reload the updated CRL.
+
+    Restarting disconnects all sessions on each active managed listener. This
+    is deliberate: it guarantees the new CRL is loaded before clients reconnect.
+    """
+    restarted = []
+    for transport in ("tcp", "udp"):
+        unit = f"openvpn-server@modern-{transport}.service"
+        state = runner(
+            ["/usr/bin/systemctl", "is-active", "--quiet", unit],
+            check=False, timeout=15, stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        if state.returncode == 0:
+            runner(
+                ["/usr/bin/systemctl", "restart", unit],
+                check=True, timeout=60, stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            restarted.append(unit)
+    return restarted
+
+
 def renew_client(pki_dir, name, *, runner=subprocess.run, binary=EASYRSA, owner_uid=0):
     name = validate_client_name(name)
     pki = validate_pki_directory(pki_dir, owner_uid=owner_uid)
