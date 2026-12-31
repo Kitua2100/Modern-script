@@ -42,12 +42,13 @@ def list_accounts(db):
         SELECT username, protocol, kind, expires_at,
         CASE WHEN expires_at <= ? THEN 'expired'
              WHEN enabled = 0 THEN 'disabled'
+             WHEN protocol = 'ssh' THEN 'enabled'
              ELSE 'enabled (metadata only)' END
         FROM accounts ORDER BY username
     """, (now,)).fetchall()
 
 def change_account(db, username, action, expires_at=None):
-    """Change desired subscription state, not actual VPN access."""
+    """Update subscription metadata after any required protocol enforcement."""
     now = int(datetime.now(timezone.utc).timestamp())
     with db:
         db.execute("BEGIN IMMEDIATE")

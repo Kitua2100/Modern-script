@@ -5,7 +5,7 @@ from lib.vpn_transport import tls_plan
 from pathlib import Path
 
 def integration_report(db, domain=None):
-    report={"dependencies":readiness(),"pending_revocations":expiry_actions(db),"live_enforcement":False}
+    report={"dependencies":readiness(),"pending_revocations":expiry_actions(db),"ssh_password_lifecycle":"integrated","other_protocol_live_enforcement":False}
     if domain:
         plan=tls_plan(domain)
         report["tls_files_present"]=all(Path(plan[k]).is_file() for k in ("certificate","private_key"))
