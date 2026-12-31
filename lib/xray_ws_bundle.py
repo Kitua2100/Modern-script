@@ -17,10 +17,10 @@ def build_ws_bundle(domain, credentials, *, split_nginx=False):
     locations = []
     for protocol, path, port in ROUTES:
         clients = credentials.get(protocol)
-        if not isinstance(clients, dict) or not clients or not all(
+        if not isinstance(clients, dict) or not all(
             isinstance(value, str) for value in clients.values()
         ):
-            raise ValueError(f"Provide a nonempty {protocol} username-to-credential object")
+            raise ValueError(f"Provide a {protocol} username-to-credential object")
         if len(set(clients.values())) != len(clients):
             raise ValueError(f"Each {protocol} credential must be unique")
         inbound = candidate_inbound(protocol, port, clients.items())
