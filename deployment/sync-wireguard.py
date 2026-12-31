@@ -62,7 +62,7 @@ def main():
     for peer in peers:
         rendered.extend(["", "[Peer]", "PublicKey = " + peer["public_key"],
                          "AllowedIPs = " + peer["address"] + "/32"])
-    data = ("\\n".join(rendered) + "\\n").encode("ascii")
+    data = ("\n".join(rendered) + "\n").encode("ascii")
     if CONFIG.is_symlink() or CANDIDATE.is_symlink():
         raise SystemExit("Refusing symlinked WireGuard config")
     if CONFIG.exists():
