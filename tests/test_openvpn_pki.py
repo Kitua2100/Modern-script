@@ -21,7 +21,7 @@ class OpenVPNPKITests(unittest.TestCase):
         for folder in ("issued", "private"):
             (self.pki / folder).mkdir(mode=0o700)
         self.binary = Path(self.temp.name) / "easyrsa"
-        self.binary.write_text("#!/bin/sh\\nexit 0\\n")
+        self.binary.write_text("#!/bin/sh\nexit 0\n")
         self.binary.chmod(0o755)
         # Tests run as the current account; production defaults to root.
         self.owner = os.getuid()
@@ -46,7 +46,7 @@ class OpenVPNPKITests(unittest.TestCase):
 
     def test_pki_directory_requires_private_permissions(self):
         with self.assertRaises(PermissionError):
-            validate_pki_directory(self.pki, owner_uid=self.owner) if False else validate_pki_directory(self.pki, owner_uid=999999)
+            os.chmod(self.pki, 0o755)\n            validate_pki_directory(self.pki, owner_uid=self.owner)
 
     def test_issue_creates_private_artifacts_without_overwrite(self):
         result = issue_client(self.pki, "alice", runner=self.runner, binary=self.binary, owner_uid=self.owner)
@@ -74,8 +74,8 @@ class OpenVPNPKITests(unittest.TestCase):
 
     def test_list_reports_revoked_and_valid_clients(self):
         (self.pki / "index.txt").write_text(
-            "V\t20301231235959Z\t\t01\tunknown\t/CN=alice\\n"
-            "R\t20301231235959Z\t20261230120000Z\t02\tunknown\t/CN=bob\\n"
+            "V\t20301231235959Z\t\t01\tunknown\t/CN=alice\n"
+            "R\t20301231235959Z\t20261230120000Z\t02\tunknown\t/CN=bob\n"
         )
         self.assertEqual(issued_clients(self.pki, owner_uid=self.owner), [
             {"name": "alice", "status": "valid"}, {"name": "bob", "status": "revoked"}
