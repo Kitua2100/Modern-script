@@ -34,6 +34,7 @@ jobs:
       - name: Check base installer syntax and plan
         run: |
           bash -n lib/install.sh
+          bash -n deployment/install-vmess.sh
           bash genz.sh --plan
 
   os-compatibility:
@@ -51,7 +52,7 @@ jobs:
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" -w /src "$VPS_TEST_IMAGE" bash -ec '
               apt-get update
-              apt-get install -y --no-install-recommends python3 ca-certificates systemd
+              apt-get install -y --no-install-recommends python3 ca-certificates systemd passwd
               source lib/platform.sh
               detect_platform
               bash genz.sh --plan
