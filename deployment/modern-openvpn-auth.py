@@ -14,7 +14,7 @@ from pathlib import Path
 
 SNAPSHOT = Path("/run/modern-openvpn-auth/users.json")
 ROUNDS = 260000
-USERNAME = re.compile(r"[A-Za-z0-9_-]{1,32}\\Z")
+USERNAME = re.compile(r"[A-Za-z0-9_-]{1,32}")
 
 def verify_snapshot(snapshot, username, password, now=None):
     now = int(time.time()) if now is None else now
