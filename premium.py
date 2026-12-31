@@ -71,7 +71,7 @@ def menu(db):
     from lib.vmess_accounts import ensure_credential, connection_link
     while True:
         print("\nFRANCIS TECHNOLOGIES KENYA — Premium management preview")
-        print("Developer WhatsApp: +254717640862")
+        print("Developer WhatsApp: https://wa.me/254717640862")
         print("SSH accounts use Linux usernames and passwords; SSH lifecycle actions affect the host.")
         print("1 Create premium\n2 Create trial\n3 Renew\n4 Activate\n5 Suspend\n6 Delete\n7 List\n8 Search\n9 Expired\n10 Process expiry\n11 Subscription statistics\n12 Inspect SSH identity\n13 Dependency readiness\n14 Integration report\n15 Generate VMess link\n16 Change SSH password\n0 Return")
         try:
