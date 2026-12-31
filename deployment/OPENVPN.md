@@ -54,3 +54,33 @@ to the server's tunnel address. Repeat with a revoked client certificate and
 verify rejection using a fresh connection after updating the server's CRL.
 Restart both instances and verify that an authorized client can connect again.
 The preview does not enable IP forwarding, NAT or routing to other networks.
+
+## Client certificate administration
+
+Modern-script can manage client certificates in an existing Easy-RSA PKI:
+
+```bash
+sudo python3 deployment/manage-openvpn-clients.py --pki-dir /etc/openvpn/server/modern-script list
+sudo python3 deployment/manage-openvpn-clients.py --pki-dir /etc/openvpn/server/modern-script issue alice
+sudo python3 deployment/manage-openvpn-clients.py --pki-dir /etc/openvpn/server/modern-script renew alice
+sudo python3 deployment/manage-openvpn-clients.py --pki-dir /etc/openvpn/server/modern-script revoke alice
+sudo install -d -o root -g root -m 0700 /root/openvpn-clients
+sudo python3 deployment/manage-openvpn-clients.py --pki-dir /etc/openvpn/server/modern-script export alice \
+  --host vpn.example.com --port 1194 --transport udp --server-name modern-vpn \
+  --tls-crypt /etc/openvpn/server/modern-script/tls-crypt.key \
+  --output /root/openvpn-clients/alice.ovpn
+```
+
+The manager requires a root-owned Easy-RSA executable and a root-owned PKI
+directory with mode 0700. It does not initialize or replace a CA and refuses
+to overwrite existing client artifacts. Exported .ovpn profiles embed the
+client private key and TLS crypt key, so keep them in a private directory and
+transfer them securely. Easy-RSA passphrase prompts remain interactive;
+protect the CA key and, where practical, keep the CA signing key off a public VPN host.
+
+Revocation updates the PKI CRL, but that alone does not prove the running
+OpenVPN process has loaded the new CRL. Verify the service's CRL reload or
+perform a controlled service reload, then test that a newly initiated
+connection using the revoked certificate is rejected. Existing sessions
+must be disconnected separately. Do not advertise revocation as complete
+until both checks pass.
