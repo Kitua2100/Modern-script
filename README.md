@@ -51,7 +51,7 @@ and subscription panel. For the optional base package installer, review
 | VLESS and Trojan over direct TLS | [Direct TLS setup](deployment/XRAY-TLS.md) |
 | Password-based SSH forwarding | [Managed SSH setup](deployment/SSH.md) |
 | OpenVPN TCP and UDP | [Subscription authentication and expiry](deployment/OPENVPN-ACCOUNT-LIFECYCLE.md) |
-| WireGuard | [WireGuard peer profiles](deployment/WIREGUARD.md) |
+| WireGuard | [WireGuard peer profiles and managed lifecycle](deployment/WIREGUARD.md) |
 | Shadowsocks TCP and UDP | [Shadowsocks service setup](deployment/ORACLE-TEST.md#shadowsocks) |
 
 See the [deployment guide](deployment/PROTOCOL-DEPLOYMENT.md) for package and
@@ -121,3 +121,14 @@ for differences between the projects.
 Developer WhatsApp: **+254717640862**.
 
 A license for Modern-script has not been published in this repository.
+
+## Modern Script management dashboard (pre-release)
+
+The repository also contains a new Go management API and React dashboard for authenticated host inventory and typed operations. This control plane is separate from the existing Bash/Python protocol deployment tools.
+
+- [Dashboard development and secure deployment](docs/DASHBOARD.md)
+- [Core management engine](docs/CORE-ENGINE.md)
+- [Security model and remaining release gates](docs/SECURITY-MODEL.md)
+- [Example same-origin HTTPS Nginx site](deployment/nginx-modern-script.conf)
+
+The dashboard requires TOTP MFA enrollment before management functions become available. The API binds to 127.0.0.1:8788 by default. Do not expose it directly to the Internet or use this pre-release control plane on production VPS hosts.
