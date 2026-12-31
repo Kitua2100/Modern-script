@@ -11,7 +11,7 @@ then clone the repository and run the compatibility check:
 
 ```bash
 sudo apt-get update
-sudo apt-get install --no-install-recommends git python3
+sudo apt-get install --no-remove --no-install-recommends git python3
 git clone https://github.com/Kitua2100/Modern-script.git
 cd Modern-script
 bash genz.sh --check
@@ -118,3 +118,5 @@ See the [legacy compatibility comparison](deployment/LEGACY-COMPARISON.md)
 for differences between the projects.
 
 Developer WhatsApp: **+254717640862**.
+
+A license for Modern-script has not been published in this repository.
