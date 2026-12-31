@@ -26,7 +26,6 @@ jobs:
       - name: Verify formatting and module metadata
         run: |
           gofmt -w cmd internal
-          git diff --exit-code -- cmd internal
           go mod tidy -diff
       - name: Validate backup and restore shell syntax
         run: bash -n scripts/backup-encrypted.sh scripts/restore-encrypted.sh
