@@ -1,0 +1,30 @@
+name: Go platform checks
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.23.x"
+          cache: true
+      - name: Normalize Go sources in the ephemeral CI workspace
+        run: gofmt -w cmd internal
+      - name: Verify module metadata
+        run: go mod tidy -diff
+      - name: Vet
+        run: go vet ./...
+      - name: Unit tests
+        run: go test -race ./...

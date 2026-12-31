@@ -1,0 +1,46 @@
+[Unit]
+Description=Modern Script unprivileged management API
+Documentation=https://github.com/Kitua2100/Modern-script
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=modern-script
+Group=modern-script
+WorkingDirectory=/opt/modern-script
+StateDirectory=modern-script
+StateDirectoryMode=0700
+UMask=0077
+Environment=MODERN_SCRIPT_DB=/var/lib/modern-script/modern-script.db
+Environment=MODERN_SCRIPT_API_ADDR=127.0.0.1:8788
+Environment=MODERN_SCRIPT_MANAGED_ROOT=/var/lib/modern-script/managed
+Environment=MODERN_SCRIPT_REQUIRE_MFA=true
+Environment=MODERN_SCRIPT_COOKIE_SECURE=true
+ExecStartPre=/usr/bin/mkdir -p /var/lib/modern-script/managed
+ExecStart=/opt/modern-script/bin/modern-script-api
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=15s
+
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictRealtime=true
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+ReadWritePaths=/var/lib/modern-script
+
+[Install]
+WantedBy=multi-user.target
