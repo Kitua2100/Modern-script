@@ -59,8 +59,11 @@ def read_settings():
     else:
         endpoint_host = "[" + str(endpoint_ip) + "]" if endpoint_ip.version == 6 else str(endpoint_ip)
     dns = values.get("DNS", "")
-    if dns and not re.fullmatch(r"[0-9a-fA-F:.]+", dns):
-        raise ValueError("DNS must be an IP address")
+    if dns:
+        try:
+            dns = str(ipaddress.ip_address(dns))
+        except ValueError:
+            raise ValueError("DNS must be an IP address") from None
     return text.rstrip() + "\n", interface, private_key, port, endpoint_host, dns
 
 def run_wg(args, input_text=None):
