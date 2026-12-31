@@ -30,6 +30,11 @@ compatibility is tested.
 | Network | An available listener address and port, inbound reachability from the intended clients and access to any required provider firewall settings. |
 | Tunnel support | Check TUN availability for OpenVPN and kernel or runtime WireGuard support before enabling the corresponding service. |
 
+The VMess service unit deliberately avoids systemd's `LoadCredential`
+directive and uses a dedicated unprivileged service account, so it can run
+on Ubuntu 20.04's systemd 245 series. CI verifies the unit with each target
+release's own `systemd-analyze` parser.
+
 Provider names indicate deployment targets. Host capabilities can differ
 between images, instance types and plans on the same provider. Protocol
 support is recorded per tested OS, architecture and service version.
