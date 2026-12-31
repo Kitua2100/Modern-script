@@ -6,6 +6,7 @@ from lib.admin_views import initialize_resellers
 
 from lib.vmess_accounts import initialize_vmess
 from lib.xray_accounts import initialize_xray_accounts
+from lib.wireguard_accounts import initialize_wireguard_accounts
 from lib.openvpn_accounts import initialize_openvpn_accounts
 
 def initialize_all(db):
@@ -17,4 +18,5 @@ def initialize_all(db):
         initialize_resellers(db)
         initialize_vmess(db)
         initialize_xray_accounts(db)
+        initialize_wireguard_accounts(db)
         initialize_openvpn_accounts(db)
