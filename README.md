@@ -51,7 +51,7 @@ and subscription panel. For the optional base package installer, review
 | VLESS and Trojan over direct TLS | [Direct TLS setup](deployment/XRAY-TLS.md) |
 | SSH key-only forwarding | [Managed SSH setup](deployment/SSH.md) |
 | OpenVPN TCP and UDP | [OpenVPN server and client profiles](deployment/OPENVPN.md) |
-| WireGuard | [WireGuard peer profiles](deployment/WIREGUARD.md) |
+| WireGuard | [WireGuard peer profiles and managed lifecycle](deployment/WIREGUARD.md) |
 | Shadowsocks TCP and UDP | [Shadowsocks service setup](deployment/ORACLE-TEST.md#shadowsocks) |
 
 See the [deployment guide](deployment/PROTOCOL-DEPLOYMENT.md) for package and
