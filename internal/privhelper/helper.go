@@ -136,5 +136,6 @@ func Apply(ctx context.Context,socket string,req Request)error{
 	d:=net.Dialer{Timeout:3*time.Second};conn,err:=d.DialContext(ctx,"unix",socket);if err!=nil{return err};defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(6*time.Second))
 	if err=json.NewEncoder(conn).Encode(req);err!=nil{return err}
+	if err=conn.(*net.UnixConn).CloseWrite();err!=nil{return err}
 	var resp Response;if err=json.NewDecoder(io.LimitReader(conn,4096)).Decode(&resp);err!=nil{return err};if !resp.OK{return fmt.Errorf("privileged helper rejected request: %s",resp.Error)};return nil
 }
