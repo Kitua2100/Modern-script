@@ -41,7 +41,7 @@ def issue(username):
     validate_database_file(database)
     with sqlite3.connect(database) as db:
         db.execute("PRAGMA foreign_keys=ON")
-        password, port = ensure_shadowsocks_credential(db, username)
+        _password, port = ensure_shadowsocks_credential(db, username)
     print("Shadowsocks credential provisioned on port " + str(port) + ". Export the link securely.")
 
 def export_link(username, output):
