@@ -57,6 +57,8 @@ jobs:
               bash genz.sh --plan
               printf "%s\\n" "#!/bin/sh" "exit 0" > /usr/local/bin/xray
               chmod 0755 /usr/local/bin/xray
+              groupadd --system modern-vmess
+              useradd --system --gid modern-vmess --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin modern-vmess
               systemd-analyze verify deployment/modern-vmess.service
               PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
             '
