@@ -64,6 +64,10 @@ sudo python3 deployment/manage-openvpn-clients.py --pki-dir /etc/openvpn/server/
 sudo python3 deployment/manage-openvpn-clients.py --pki-dir /etc/openvpn/server/modern-script issue alice
 sudo python3 deployment/manage-openvpn-clients.py --pki-dir /etc/openvpn/server/modern-script renew alice
 sudo python3 deployment/manage-openvpn-clients.py --pki-dir /etc/openvpn/server/modern-script revoke alice
+sudo python3 deployment/manage-openvpn-clients.py --pki-dir /etc/openvpn/server/modern-script export alice \\
+  --host vpn.example.com --port 1194 --transport udp --server-name modern-vpn \\
+  --tls-crypt /etc/openvpn/server/modern-script/tls-crypt.key \\
+  --output /root/openvpn-clients/alice.ovpn
 ```
 
 The manager requires a root-owned Easy-RSA executable and a root-owned PKI
