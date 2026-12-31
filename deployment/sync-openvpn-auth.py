@@ -115,6 +115,8 @@ def main():
         if not isinstance(previous_data, dict) or previous_data.get("format") != 1 or not isinstance(previous_data.get("users"), dict):
             raise ValueError("Existing OpenVPN auth snapshot is invalid")
         previous_users = previous_data["users"]
+        if any(not isinstance(record, dict) for record in previous_users.values()):
+            raise ValueError("Existing OpenVPN auth snapshot records are invalid")
     rotated = {name for name, record in users.items()
                if name in previous_users and previous_users[name].get("password_hash") != record["password_hash"]}
     if (ROOT / "sync.lock").is_symlink():
