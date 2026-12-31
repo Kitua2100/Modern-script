@@ -104,8 +104,11 @@ def revoke_client(pki_dir, name, *, runner=subprocess.run, binary=EASYRSA, owner
     run_easyrsa(pki, ["revoke", name], runner=runner, binary=binary, owner_uid=owner_uid)
     run_easyrsa(pki, ["gen-crl"], runner=runner, binary=binary, owner_uid=owner_uid)
     crl = pki / "crl.pem"
-    if crl.is_symlink() or not crl.is_file() or crl.stat().st_mode & 0o077:
-        raise RuntimeError("CRL was not generated with private permissions")
+    if crl.is_symlink() or not crl.is_file() or crl.stat().st_uid != owner_uid:
+        raise RuntimeError("CRL is missing or has unsafe ownership")
+    # CRLs are public verification data; OpenVPN may need read access after
+    # dropping privileges. The CA private key remains protected separately.
+    os.chmod(crl, 0o644)
     return crl
 
 
