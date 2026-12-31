@@ -66,20 +66,25 @@ def management_clients(path):
                 break
             try:
                 row = next(csv.reader([line.decode("utf-8", errors="replace").strip()]))
-            except (UnicodeDecodeError, csv.Error):
+            except csv.Error:
                 continue
             if len(row) > 1 and row[0] == "CLIENT_LIST":
                 names.add(row[1])
-        return names, stream
+    return names
 
 def disconnect_stale(path, active):
-    names, stream = management_clients(path)
+    names = management_clients(path)
     stale = sorted(name for name in names if name not in active)
     for name in stale:
         if not name or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for ch in name):
             continue
-        stream.write(("kill " + name + "\\n").encode("ascii"))
-        stream.readline()
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+            connection.settimeout(5)
+            connection.connect(str(path))
+            stream = connection.makefile("rwb", buffering=0)
+            stream.readline()
+            stream.write(("kill " + name + "\\n").encode("ascii"))
+            stream.readline()
     return len(stale)
 
 def main():
@@ -96,7 +101,7 @@ def main():
     users = {name: {"salt": base64.b64encode(salt).decode("ascii"),
                     "password_hash": base64.b64encode(digest).decode("ascii"),
                     "expires_at": expiry} for name,salt,digest,expiry in rows}
-    data = (json.dumps({"format": 1, "users": users}, sort_keys=True, indent=2) + "\\n").encode("ascii")
+    data = (json.dumps({"format": 1, "users": users}, sort_keys=True, indent=2) + "\n").encode("ascii")
     if SNAPSHOT.is_symlink():
         raise SystemExit("Refusing symlinked OpenVPN auth snapshot")
     if SNAPSHOT.exists():
