@@ -1,0 +1,48 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.secret
+*.secrets
+secrets/
+private/
+credentials/
+
+# Local subscription databases and backups
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.bak
+*.backup
+backups/
+
+# VPN client material and private keys
+*.ovpn
+*.key
+*.pem
+*.p12
+*.pfx
+clients.json
+ca/
+pki/
+easy-rsa/
+
+# Generated service configuration and certificates
+ws-candidate/
+*-candidate/
+*.conf.local
+
+# Python and test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editors and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
