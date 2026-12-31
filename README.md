@@ -49,7 +49,7 @@ and subscription panel. For the optional base package installer, review
 | --- | --- |
 | VMess, VLESS, and Trojan over WebSocket | [WebSocket, Nginx, and certificate setup](deployment/ORACLE-TEST.md#xray-websocket-and-nginx) |
 | VLESS and Trojan over direct TLS | [Direct TLS setup](deployment/XRAY-TLS.md) |
-| SSH key-only forwarding | [Managed SSH setup](deployment/SSH.md) |
+| Password-based SSH forwarding | [Managed SSH setup](deployment/SSH.md) |
 | OpenVPN TCP and UDP | [Subscription authentication and expiry](deployment/OPENVPN-ACCOUNT-LIFECYCLE.md) |
 | WireGuard | [WireGuard peer profiles](deployment/WIREGUARD.md) |
 | Shadowsocks TCP and UDP | [Shadowsocks service setup](deployment/ORACLE-TEST.md#shadowsocks) |
@@ -76,12 +76,13 @@ installed, add `--validate` immediately after `--setup` to validate the candidat
 ## Premium and trial accounts
 
 Choose **Premium user management** in the menu. Enter validity in days or a
-last valid UTC date for premium accounts. Trials use minutes. New records
-start disabled. The panel stores records under the running account's
-`~/.modern-script/accounts.db`.
-
-Use the [SSH guide](deployment/SSH.md) or
-[standalone VMess guide](deployment/VMESS.md) for live credential management.
+last valid UTC date for premium accounts. Trials use minutes. SSH accounts are created as restricted Linux users with a password and expiry;
+no public key is required. Run the panel with `sudo -H` so it can provision
+managed SSH users and share the root-owned database with the expiry timer.
+Other protocol records remain metadata-only until their respective live
+integrations are configured. See the [SSH guide](deployment/SSH.md) for setup.
+The panel runs with `sudo -H` and stores records in the administrator-owned `~/.modern-script/accounts.db` (normally `/root/.modern-script/accounts.db`). Existing non-root databases require a reviewed migration; they are not copied automatically.
+Use the [standalone VMess guide](deployment/VMESS.md) for VMess credential management.
 The shared WebSocket bundle uses its own credential files. Account-sharing
 limits are not enforced by live services yet. The
 [expiry comparison](deployment/LEGACY-EXPIRY.md) describes session cleanup
