@@ -47,11 +47,11 @@ class XrayAccountTests(unittest.TestCase):
         self.add_account("alice", "vless")
         self.add_account("bob", "trojan")
         self.add_account("carol", "vless")
-        self.db.execute("UPDATE accounts SET expires_at=? WHERE username=?", (int(time.time()) - 1, "carol"))
         for username in ("alice", "bob", "carol"):
             ensure_xray_credential(self.db, username)
         change_account(self.db, "alice", "activate")
         change_account(self.db, "carol", "activate")
+        self.db.execute("UPDATE accounts SET expires_at=? WHERE username=?", (int(time.time()) - 1, "carol"))
 
         self.assertEqual(
             [name for name, _ in active_xray_clients(self.db, "vless")],
