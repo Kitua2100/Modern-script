@@ -50,7 +50,7 @@ def main():
         raise SystemExit("Administrator required")
     safe_file(BASE)
     base = BASE.read_text(encoding="ascii").rstrip()
-    if len(re.findall(r"(?m)^\\s*\\[Interface\\]\\s*$", base)) != 1 or re.search(r"(?m)^\\s*\\[Peer\\]\\s*$", base):
+    if len(re.findall(r"(?m)^\s*\[Interface\]\s*$", base)) != 1 or re.search(r"(?m)^\s*\[Peer\]\s*$", base):
         raise SystemExit("Base config must contain one Interface section and no Peer sections")
     database = database_path()
     validate_database_file(database)
@@ -61,7 +61,7 @@ def main():
     for peer in peers:
         rendered.extend(["", "[Peer]", "PublicKey = " + peer["public_key"],
                          "AllowedIPs = " + peer["address"] + "/32"])
-    data = ("\\n".join(rendered) + "\\n").encode("ascii")
+    data = ("\n".join(rendered) + "\n").encode("ascii")
     if CONFIG.is_symlink():
         raise SystemExit("Refusing symlinked WireGuard config")
     if CONFIG.exists():
