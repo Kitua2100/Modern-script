@@ -35,7 +35,7 @@ jobs:
         run: |
           bash -n lib/install.sh
           bash -n deployment/install-vmess.sh
-          python3 -m py_compile deployment/sync-xray-ws.py deployment/manage-wireguard.py deployment/sync-wireguard.py
+          python3 -m py_compile deployment/sync-xray-ws.py deployment/manage-wireguard.py deployment/sync-wireguard.py deployment/backup-restore.py
           bash genz.sh --plan
 
   os-compatibility:
