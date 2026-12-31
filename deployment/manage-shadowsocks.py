@@ -26,12 +26,12 @@ def endpoint_host():
         if sep and key.strip() == "ENDPOINT_HOST":
             values[key.strip()] = value.strip()
     host = values.get("ENDPOINT_HOST", "")
-    if not host or any(ch in host for ch in " \\t\\r\\n;$`"):
+    if not host or any(ch in host for ch in " \t\r\n;$`"):
         raise ValueError("Set ENDPOINT_HOST in /etc/modern-shadowsocks/server.env")
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
-        if not re.fullmatch(r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}", host):
+        if not re.fullmatch(r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}", host):
             raise ValueError("Endpoint must be a DNS hostname or IP address")
         return host
     return "[" + str(address) + "]" if address.version == 6 else str(address)
@@ -63,7 +63,7 @@ def export_link(username, output):
         raise PermissionError("Output directory must be root-owned and private")
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="ascii") as stream:
-        stream.write(link + "\\n")
+        stream.write(link + "\n")
         stream.flush()
         os.fsync(stream.fileno())
     print("Private Shadowsocks link written with mode 0600: " + str(path))
