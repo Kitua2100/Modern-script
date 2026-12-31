@@ -67,7 +67,7 @@ jobs:
       - name: Sign release checksums with GitHub OIDC
         run: cosign sign-blob --yes --bundle dist/checksums.txt.sigstore.json dist/checksums.txt
       - name: Attest release checksums
-        uses: actions/attest-build-provenance@v3
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: dist/checksums.txt
       - name: Publish signed release assets
