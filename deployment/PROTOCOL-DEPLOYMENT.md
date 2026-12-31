@@ -23,8 +23,8 @@ same port. Preserve any unrelated active service.
 | --- | --- | --- |
 | VLESS and Trojan direct TLS | [modern-xray-tls](XRAY-TLS.md) | TCP 8443, 8444 |
 | OpenVPN | [Subscription authentication and expiry](OPENVPN-ACCOUNT-LIFECYCLE.md) | TCP 1194 and UDP 1194 |
-| WireGuard | [Managed peer lifecycle](WIREGUARD-ACCOUNT-LIFECYCLE.md) | UDP 51820 |
-| Shadowsocks | [Per-account managed services](SHADOWSOCKS-ACCOUNT-LIFECYCLE.md) | TCP and UDP ports 20000–29999 |
+| WireGuard | [wg-quick@modern-wg](WIREGUARD.md) | UDP 51820 |
+| Shadowsocks | [modern-shadowsocks](ORACLE-TEST.md#shadowsocks) | TCP and UDP 8388 |
 
 Start each service for a controlled test before enabling it at boot. Render
 the matching client configuration and verify successful traffic and rejected
@@ -34,4 +34,4 @@ in both the provider and guest firewalls.
 
 OpenVPN and WireGuard first demonstrate tunnel traffic to the VPN server.
 Internet forwarding requires separate routing and firewall configuration.
-Xray WebSocket, OpenVPN authentication, WireGuard peers and Shadowsocks services use the shared subscription database. Xray direct-TLS account synchronization and full Internet forwarding still require separate integration and staging acceptance.
+OpenVPN authentication is integrated with the shared subscription database. WireGuard and Shadowsocks account enforcement still require their own lifecycle integrations.
