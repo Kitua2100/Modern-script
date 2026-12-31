@@ -90,6 +90,8 @@ def main():
         if unit_name.startswith(UNIT) and unit_name.endswith(".service"):
             managed.add(unit_name[len(UNIT):-len(".service")])
     managed.update(path.stem for path in CLIENTS.glob("*.json"))
+    if (ROOT / "sync.lock").is_symlink():
+        raise SystemExit("Refusing symlinked Shadowsocks lock file")
     with (ROOT / "sync.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         for username in sorted(managed - set(active)):
