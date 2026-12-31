@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 from lib.openvpn_pki import (
     issue_client, issued_clients, renew_client, revoke_client,
-    validate_client_name, validate_pki_directory, export_client_profile,
+    validate_client_name, validate_pki_directory, export_client_profile, reload_openvpn_instances,
 )
 
 
@@ -126,6 +126,22 @@ class OpenVPNPKITests(unittest.TestCase):
         )
         self.assertEqual(issued_clients(self.pki, owner_uid=self.owner), [
             {"name": "alice", "status": "valid"}, {"name": "bob", "status": "revoked"}
+        ])
+
+
+    def test_revocation_restarts_only_active_managed_openvpn_listeners(self):
+        calls = []
+        def runner(args, **kwargs):
+            calls.append(args)
+            if args[1:3] == ["is-active", "--quiet"] and args[-1].endswith("modern-udp.service"):
+                return Mock(returncode=3)
+            return Mock(returncode=0)
+        restarted = reload_openvpn_instances(runner=runner)
+        self.assertEqual(restarted, ["openvpn-server@modern-tcp.service"])
+        self.assertEqual(calls, [
+            ["/usr/bin/systemctl", "is-active", "--quiet", "openvpn-server@modern-tcp.service"],
+            ["/usr/bin/systemctl", "restart", "openvpn-server@modern-tcp.service"],
+            ["/usr/bin/systemctl", "is-active", "--quiet", "openvpn-server@modern-udp.service"],
         ])
 
 
