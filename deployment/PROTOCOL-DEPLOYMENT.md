@@ -34,4 +34,4 @@ in both the provider and guest firewalls.
 
 OpenVPN and WireGuard first demonstrate tunnel traffic to the VPN server.
 Internet forwarding requires separate routing and firewall configuration.
-WireGuard and Shadowsocks account lifecycles are integrated with the shared subscription database; OpenVPN account enforcement still requires its own lifecycle integration.
+OpenVPN, WireGuard and Shadowsocks account lifecycles are integrated with the shared subscription database. Live service acceptance is still required.
