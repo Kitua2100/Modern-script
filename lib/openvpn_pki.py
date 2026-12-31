@@ -6,6 +6,7 @@ without a shell and Easy-RSA prompts for CA/key passphrases interactively.
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 
 CLIENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}\Z")
@@ -122,3 +123,58 @@ def renew_client(pki_dir, name, *, runner=subprocess.run, binary=EASYRSA, owner_
     # Easy-RSA performs the renewal with its CA key/passphrase safeguards.
     run_easyrsa(pki, ["renew", name], runner=runner, binary=binary, owner_uid=owner_uid)
     return certificate
+
+
+def _validate_profile_input(path, *, owner_uid, private=False):
+    path = Path(path)
+    if not path.is_absolute() or path.is_symlink() or not path.is_file():
+        raise ValueError("Credential input must be an existing absolute regular file")
+    info = path.stat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != owner_uid:
+        raise PermissionError("Credential input must be administrator-owned")
+    if info.st_mode & (0o077 if private else 0o022):
+        raise PermissionError("Credential input permissions are unsafe")
+    return path
+
+
+def export_client_profile(pki_dir, name, *, host, port, transport, server_name,
+                          tls_crypt, output, owner_uid=0, runner=subprocess.run):
+    """Create a mode-0600 self-contained .ovpn profile without printing its key."""
+    name = validate_client_name(name)
+    pki = validate_pki_directory(pki_dir, owner_uid=owner_uid)
+    if transport not in ("tcp", "udp"):
+        raise ValueError("Transport must be tcp or udp")
+    output = Path(output)
+    if not output.is_absolute() or output.exists() or output.is_symlink():
+        raise ValueError("Output must be a new absolute file path")
+    parent = output.parent
+    if parent.is_symlink() or not parent.is_dir() or parent.resolve(strict=True) != parent:
+        raise ValueError("Output directory must be an existing real directory")
+    parent_info = parent.stat()
+    if parent_info.st_uid != owner_uid or parent_info.st_mode & 0o077:
+        raise PermissionError("Output directory must be administrator-owned and mode 0700")
+
+    ca = _validate_profile_input(pki / "ca.crt", owner_uid=owner_uid)
+    cert = _validate_profile_input(pki / "issued" / f"{name}.crt", owner_uid=owner_uid)
+    key = _validate_profile_input(pki / "private" / f"{name}.key",
+                                  owner_uid=owner_uid, private=True)
+    tls_key = _validate_profile_input(tls_crypt, owner_uid=owner_uid, private=True)
+    script = Path(__file__).resolve().parents[1] / "deployment" / "render-openvpn-client.py"
+    if script.is_symlink() or not script.is_file():
+        raise PermissionError("Trusted OpenVPN profile renderer is unavailable")
+    script_info = script.stat()
+    if script_info.st_uid != owner_uid or script_info.st_mode & 0o022:
+        raise PermissionError("OpenVPN profile renderer must be administrator-owned and not writable")
+    runner([
+        os.sys.executable, str(script), "--host", host, "--port", str(port),
+        "--transport", transport, "--server-name", server_name,
+        "--ca", str(ca), "--cert", str(cert), "--key", str(key),
+        "--tls-crypt", str(tls_key), "--output", str(output),
+    ], check=True, timeout=30, stdin=subprocess.DEVNULL,
+       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if output.is_symlink() or not output.is_file():
+        raise RuntimeError("Profile renderer did not create a regular output file")
+    result = output.stat()
+    if result.st_uid != owner_uid or result.st_mode & 0o077 or result.st_size == 0:
+        raise PermissionError("Exported profile ownership or permissions are unsafe")
+    return output
