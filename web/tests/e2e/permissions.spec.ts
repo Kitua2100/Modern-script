@@ -1,11 +1,13 @@
 import { test, expect, Page } from "@playwright/test";
 
 async function mockAPI(page: Page, role: "administrator" | "operator" | "viewer", mfa = true) {
+  let authenticated = false;
   await page.route("**/api/v1/**", async route => {
     const req = route.request();
     const url = new URL(req.url());
     const path = url.pathname;
     if (path === "/api/v1/auth/login" && req.method() === "POST") {
+      authenticated = true;
       await route.fulfill({
         status: 200,
         headers: { "content-type": "application/json" },
@@ -14,6 +16,10 @@ async function mockAPI(page: Page, role: "administrator" | "operator" | "viewer"
       return;
     }
     if (path === "/api/v1/auth/me") {
+      if (!authenticated) {
+        await route.fulfill({ status: 401, json: { error: "unauthorized" } });
+        return;
+      }
       await route.fulfill({ json: { administrator: { id: 1, username: "test-user", role }, mfa_enabled: mfa } });
       return;
     }
@@ -42,10 +48,6 @@ async function mockAPI(page: Page, role: "administrator" | "operator" | "viewer"
 }
 async function signIn(page: Page, role: "administrator" | "operator" | "viewer", mfa = true) {
   await mockAPI(page, role, mfa);
-  await page.context().addCookies([
-    { name: "modern_script_session", value: "test-session", url: "http://127.0.0.1:4173" },
-    { name: "modern_script_csrf", value: "test-csrf", url: "http://127.0.0.1:4173" }
-  ]);
   await page.goto("/");
   await page.getByLabel("Username").fill("test-user");
   await page.getByLabel("Password").fill("password");
