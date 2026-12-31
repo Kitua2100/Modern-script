@@ -108,15 +108,35 @@ def main():
                     systemctl("start")
                     systemctl("is-active")
                 return
-        systemctl("stop")
-        if path.exists():
-            atomic_write(ROOT / "config.previous.json", path.read_bytes(), mode=0o600)
-        atomic_write(path, data, mode=0o640, group_gid=gid)
+        previous_data = path.read_bytes() if path.exists() else None
+        previous_mode = stat.S_IMODE(path.lstat().st_mode) if path.exists() else 0o640
+        previous_gid = path.lstat().st_gid if path.exists() else gid
         try:
+            systemctl("stop")
+            if previous_data is not None:
+                atomic_write(ROOT / "config.previous.json", previous_data, mode=0o600)
+            atomic_write(path, data, mode=0o640, group_gid=gid)
             systemctl("start")
             systemctl("is-active")
         except Exception:
-            systemctl("stop")
+            # Keep the last known-good config and attempt to restore service
+            # availability if the new config passes validation but fails at runtime.
+            try:
+                systemctl("stop")
+            except Exception:
+                pass
+            if previous_data is None:
+                path.unlink(missing_ok=True)
+            else:
+                atomic_write(path, previous_data, mode=previous_mode, group_gid=previous_gid)
+            try:
+                systemctl("start")
+                systemctl("is-active")
+            except Exception:
+                try:
+                    systemctl("stop")
+                except Exception:
+                    pass
             raise
         print("Xray WebSocket accounts synchronized; removed sessions were disconnected.")
 
