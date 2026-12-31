@@ -27,7 +27,7 @@ and safe reproduction steps. Do not include working secrets in the report.
 - Review generated VPN profiles and configuration files before sharing them.
 - Do not paste production logs without removing credentials and personal data.
 
-## Before a public release
+## Ongoing public repository safety
 
 Review every branch, tag, commit history, workflow log, issue, pull request,
 release asset, and generated artifact for secrets and private infrastructure
