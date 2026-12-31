@@ -4,7 +4,6 @@ import argparse
 from contextlib import closing
 import getpass
 import os
-from pathlib import Path
 import sqlite3
 import sys
 import time
@@ -12,6 +11,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lib.accounts import change_account
 from lib.ssh_config import candidate_config
+from lib.database_path import database_path, validate_database_file
 from lib.ssh_passwords import (
     change_password, delete_account, reactivate_account,
     reconcile_accounts, suspend_account,
