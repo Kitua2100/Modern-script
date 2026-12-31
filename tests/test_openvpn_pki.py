@@ -20,7 +20,7 @@ class OpenVPNPKITests(unittest.TestCase):
         for folder in ("issued", "private"):
             (self.pki / folder).mkdir(mode=0o700)
         self.binary = Path(self.temp.name) / "easyrsa"
-        self.binary.write_text("#!/bin/sh\\nexit 0\\n")
+        self.binary.write_text("#!/bin/sh\nexit 0\n")
         self.binary.chmod(0o755)
         self.owner = os.getuid()
 
