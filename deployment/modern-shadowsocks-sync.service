@@ -1,0 +1,14 @@
+[Unit]
+Description=Synchronize active Shadowsocks subscriptions
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -B /opt/modern-script/deployment/sync-shadowsocks.py
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/etc/modern-shadowsocks
+CapabilityBoundingSet=CAP_CHOWN
+UMask=0077
