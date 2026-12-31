@@ -35,7 +35,7 @@ jobs:
         run: |
           bash -n lib/install.sh
           bash -n deployment/install-vmess.sh
-          python3 -m py_compile deployment/manage-wireguard.py deployment/sync-wireguard.py
+          python3 -m py_compile deployment/manage-wireguard.py deployment/sync-wireguard.py deployment/manage-shadowsocks.py deployment/sync-shadowsocks.py
           bash genz.sh --plan
 
   os-compatibility:
@@ -62,5 +62,10 @@ jobs:
               groupadd --system modern-vmess
               useradd --system --gid modern-vmess --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin modern-vmess
               systemd-analyze verify deployment/modern-vmess.service deployment/modern-wireguard-sync.service deployment/modern-wireguard-sync.timer
+              printf "%s\\n" "#!/bin/sh" "exit 0" > /usr/bin/ss-server
+              chmod 0755 /usr/bin/ss-server
+              groupadd --system modern-shadowsocks
+              useradd --system --gid modern-shadowsocks --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin modern-shadowsocks
+              systemd-analyze verify deployment/modern-shadowsocks@.service deployment/modern-shadowsocks-sync.service deployment/modern-shadowsocks-sync.timer
               PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
             '
