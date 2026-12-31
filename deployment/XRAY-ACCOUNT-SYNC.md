@@ -60,7 +60,7 @@ sudo journalctl -u modern-xray-ws-sync.service -n 50 --no-pager
 When no VMess, VLESS or Trojan subscriptions are active, the synchronizer
 stops Xray rather than leaving an empty daemon running. If one protocol has
 no clients while another has active clients, its inbound remains present
-with an empty client list.
+and its inbound is omitted.
 
 ## Acceptance
 
