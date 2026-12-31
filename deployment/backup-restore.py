@@ -80,8 +80,45 @@ def gpg_process(args, passphrase, *, stdin=subprocess.PIPE, stdout=subprocess.DE
     finally:
         os.close(read_fd)
         os.close(write_fd)
-def backup_items(temp_db):
+def snapshot_managed_ssh_identities(database, destination):
+    with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
+        try:
+            owned = db.execute("SELECT system_name,uid FROM ssh_ownership ORDER BY system_name").fetchall()
+        except sqlite3.OperationalError:
+            owned = []
+    if not owned:
+        return None
+    files = {}
+    for name in ("passwd", "shadow", "group", "gshadow"):
+        path = Path("/etc") / name
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0:
+            raise PermissionError("Unsafe /etc/" + name)
+        files[name] = {line.split(":", 1)[0]: line.rstrip("\\n")
+                       for line in path.read_text(encoding="utf-8").splitlines() if ":" in line}
+    group = files["group"].get("msvpn_clients")
+    gshadow = files["gshadow"].get("msvpn_clients")
+    if group is None or gshadow is None:
+        raise RuntimeError("Managed SSH group records are missing")
+    group_fields = group.split(":")
+    for username, uid in owned:
+        passwd = files["passwd"].get(username)
+        shadow = files["shadow"].get(username)
+        if passwd is None or shadow is None:
+            raise RuntimeError("Managed SSH account is missing from passwd or shadow")
+        fields = passwd.split(":")
+        if len(fields) != 7 or int(fields[2]) != uid or fields[3] != group_fields[2]:
+            raise RuntimeError("Managed SSH account identity does not match its ownership registry")
+    payload = {"format": 1, "group": group, "gshadow": gshadow,
+               "users": [{"passwd": files["passwd"][name], "shadow": files["shadow"][name]}
+                         for name, _uid in owned]}
+    destination.write_text(json.dumps(payload, sort_keys=True, indent=2), encoding="utf-8")
+    os.chmod(destination, 0o600)
+    return destination
+def backup_items(temp_db, temp_ssh=None):
     items = [(temp_db, "root/.modern-script/accounts.db")]
+    if temp_ssh is not None:
+        items.append((temp_ssh, "root/.modern-script/ssh-identities.json"))
     for path in configured_paths():
         try:
             info = path.lstat()
@@ -110,7 +147,8 @@ def create_backup(output):
             backup_database(source, str(snapshot))
         finally:
             source.close()
-        items = backup_items(snapshot)
+        ssh_snapshot = snapshot_managed_ssh_identities(snapshot, Path(temporary) / "ssh-identities.json")
+        items = backup_items(snapshot, ssh_snapshot)
         manifest = {"format": 1, "created_utc": datetime.now(timezone.utc).isoformat(),
                     "files": [name for _path, name in items]}
         process = gpg_process(["--symmetric", "--cipher-algo", "AES256", "--compress-algo", "ZLIB",
@@ -219,6 +257,11 @@ def restore_backup(source, destination):
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         if manifest.get("format") != 1 or not isinstance(manifest.get("files"), list):
             raise ValueError("Unsupported backup manifest")
+        ssh_snapshot = destination / "root/.modern-script/ssh-identities.json"
+        if ssh_snapshot.exists():
+            ssh_data = json.loads(ssh_snapshot.read_text(encoding="utf-8"))
+            if ssh_data.get("format") != 1 or not isinstance(ssh_data.get("users"), list):
+                raise ValueError("Managed SSH identity snapshot is invalid")
         database_copy = destination / "root/.modern-script/accounts.db"
         if database_copy.is_symlink():
             raise ValueError("Restored account database must not be a symlink")
