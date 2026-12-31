@@ -8,7 +8,6 @@ from lib.vmess_accounts import initialize_vmess
 from lib.xray_accounts import initialize_xray_accounts
 from lib.wireguard_accounts import initialize_wireguard_accounts
 from lib.shadowsocks_accounts import initialize_shadowsocks_accounts
-from lib.shadowsocks_accounts import initialize_shadowsocks_accounts
 
 def initialize_all(db):
     db.execute('PRAGMA foreign_keys=ON')
@@ -20,5 +19,4 @@ def initialize_all(db):
         initialize_vmess(db)
         initialize_xray_accounts(db)
         initialize_wireguard_accounts(db)
-        initialize_shadowsocks_accounts(db)
         initialize_shadowsocks_accounts(db)
