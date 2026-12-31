@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Local subscription management preview; no VPN access is provisioned."""
+"""Premium and trial subscription management with managed SSH lifecycle."""
 import os
+import getpass
 import re
 import sqlite3
+import stat
+import subprocess
 import time
+from pathlib import Path
 from datetime import date, datetime, time as midnight_time, timedelta, timezone
 from contextlib import closing
-from pathlib import Path
-import stat
-
 
 def require_trusted_checkout():
     """Refuse to import repository modules from a user-writable checkout."""
@@ -39,7 +40,7 @@ def require_trusted_checkout():
 
 
 def show(rows):
-    print("Username | Protocol | Type | Expiry (UTC) | Desired status")
+    print("Username | Protocol | Type | Expiry (UTC) | Status")
     for name, protocol, kind, expiry, status in rows:
         print(name, protocol, kind, datetime.fromtimestamp(expiry, timezone.utc).isoformat(), status, sep=" | ")
 
@@ -64,14 +65,15 @@ def menu(db):
     from lib.accounts import create_account, list_accounts, change_account, search_accounts, expire_accounts
     from lib.admin_views import dashboard_counts
     from lib.ssh_inspect import inspect_identity
+    from lib.ssh_passwords import create_password_account, suspend_account, reactivate_account, update_expiry, delete_account, reconcile_accounts, change_password
     from lib.readiness import show_readiness
     from lib.integration_report import integration_report
     from lib.vmess_accounts import ensure_credential, connection_link
     while True:
         print("\nFRANCIS TECHNOLOGIES KENYA — Premium management preview")
         print("Developer WhatsApp: +254717640862")
-        print("Metadata only; no live VPN access is changed.")
-        print("1 Create premium\n2 Create trial\n3 Renew\n4 Activate\n5 Deactivate\n6 Delete\n7 List\n8 Search\n9 Expired\n10 Process expiry\n11 Subscription statistics\n12 Inspect SSH identity\n13 Dependency readiness\n14 Integration report\n15 Generate VMess link\n0 Return")
+        print("SSH accounts use Linux usernames and passwords; SSH lifecycle actions affect the host.")
+        print("1 Create premium\n2 Create trial\n3 Renew\n4 Activate\n5 Suspend\n6 Delete\n7 List\n8 Search\n9 Expired\n10 Process expiry\n11 Subscription statistics\n12 Inspect SSH identity\n13 Dependency readiness\n14 Integration report\n15 Generate VMess link\n16 Change SSH password\n0 Return")
         try:
             choice = input("Select: ").strip()
             if choice == "0":
@@ -87,7 +89,32 @@ def menu(db):
                         raise ValueError("Invalid trial duration")
                     expires_at = int(time.time()) + minutes * 60
                 create_account(db, name, protocol, "premium" if choice == "1" else "trial", expires_at)
-                print("Disabled subscription record created.")
+                if protocol == "ssh":
+                    try:
+                        password = getpass.getpass("Set SSH password (12-256 characters): ")
+                        confirm = getpass.getpass("Confirm SSH password: ")
+                        if password != confirm:
+                            raise ValueError("Passwords do not match")
+                        create_password_account(db, name, password)
+                        with db:
+                            db.execute("UPDATE accounts SET enabled=1 WHERE username=?", (name,))
+                            db.execute("INSERT INTO account_audit(username, action, occurred_at) VALUES (?, 'create_ssh', ?)", (name, int(time.time())))
+                        reactivate_account(db, name)
+                        print("SSH account created and enabled. Login username:", "msvpn_" + name)
+                    except BaseException:
+                        if db.execute("SELECT 1 FROM ssh_ownership WHERE username=?", (name,)).fetchone():
+                            try:
+                                delete_account(db, name)
+                            except Exception:
+                                # Keep the subscription disabled so reconciliation fails closed.
+                                with db:
+                                    db.execute("UPDATE accounts SET enabled=0 WHERE username=?", (name,))
+                        else:
+                            with db:
+                                db.execute("DELETE FROM accounts WHERE username=?", (name,))
+                        raise
+                else:
+                    print("Subscription metadata record created; protocol access is not provisioned by this action.")
             elif choice in ("3", "4", "5", "6"):
                 name = input("Username: ").strip()
                 action = {"3":"renew","4":"activate","5":"deactivate","6":"delete"}[choice]
@@ -99,8 +126,27 @@ def menu(db):
                     expiry = ask_expiry(max(int(time.time()), row[0]))
                 if action == "delete" and input("Type DELETE to confirm: ") != "DELETE":
                     continue
+                protocol_row = db.execute("SELECT protocol, enabled FROM accounts WHERE username=?", (name,)).fetchone()
+                if protocol_row is None:
+                    raise ValueError("Account not found")
+                if protocol_row[0] == "ssh":
+                    if action == "renew":
+                        update_expiry(db, name, expiry)
+                    elif action == "activate":
+                        pass
+                    elif action == "deactivate":
+                        signaled = suspend_account(db, name)
+                        print("Disconnected SSH workers:", signaled)
+                    elif action == "delete":
+                        delete_account(db, name)
+                        with db:
+                            db.execute("INSERT INTO account_audit(username, action, occurred_at) VALUES (?, 'delete_ssh', ?)", (name, int(time.time())))
+                        print("Managed SSH Linux identity and subscription deleted.")
+                        continue
                 change_account(db, name, action, expiry)
-                print("Subscription record updated; VPN access unchanged.")
+                if protocol_row[0] == "ssh" and (action == "activate" or (action == "renew" and protocol_row[1] == 1)):
+                    reactivate_account(db, name)
+                print("SSH host access and subscription updated." if protocol_row[0] == "ssh" else "Subscription metadata updated; protocol access unchanged.")
             elif choice == "7":
                 show(list_accounts(db))
             elif choice == "8":
@@ -109,6 +155,10 @@ def menu(db):
                 show([row for row in list_accounts(db) if row[-1] == "expired"])
             elif choice == "10":
                 print("Expired records disabled:", expire_accounts(db))
+                locked, skipped, disconnected = reconcile_accounts(db)
+                print(f"SSH accounts locked: {locked}; workers disconnected: {disconnected}")
+                if skipped:
+                    print("SSH accounts requiring ownership review:", ", ".join(skipped))
             elif choice == "11":
                 print("Desired subscription states:", dashboard_counts(db, int(time.time())))
             elif choice == "12":
@@ -123,9 +173,20 @@ def menu(db):
                 ensure_credential(db, name)
                 print("Private connection link (desired configuration only):")
                 print(connection_link(db, name, domain))
+            elif choice == "16":
+                from lib.ssh_passwords import change_password
+                name = input("Username: ").strip()
+                password = getpass.getpass("New SSH password: ")
+                confirm = getpass.getpass("Confirm new SSH password: ")
+                if password != confirm:
+                    raise ValueError("Passwords do not match")
+                change_password(db, name, password)
+                with db:
+                    db.execute("INSERT INTO account_audit(username, action, occurred_at) VALUES (?, 'password_change', ?)", (name, int(time.time())))
+                print("SSH password changed.")
             else:
                 print("Invalid selection")
-        except (ValueError, sqlite3.Error, OverflowError) as exc:
+        except (ValueError, sqlite3.Error, OverflowError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
             print("Operation failed:", exc)
         except (EOFError, KeyboardInterrupt):
             return

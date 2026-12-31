@@ -1,14 +1,12 @@
-"""Generate a candidate OpenSSH configuration for administrator review."""
-KEY_DIRECTORY = "/etc/modern-script/ssh-keys"
-
+"""Generate a candidate OpenSSH policy for password-authenticated SSH accounts."""
 def candidate_config():
-    return f"""Match Group msvpn_clients
-    AuthorizedKeysFile {KEY_DIRECTORY}/%u
-    AuthorizedKeysCommand none
-    TrustedUserCAKeys none
-    AuthenticationMethods publickey
-    PasswordAuthentication no
+    return """PasswordAuthentication no
+Match Group msvpn_clients
+    AuthenticationMethods password
+    PasswordAuthentication yes
     KbdInteractiveAuthentication no
+    PubkeyAuthentication no
+    PermitEmptyPasswords no
     AllowTcpForwarding local
     AllowStreamLocalForwarding no
     AllowAgentForwarding no
