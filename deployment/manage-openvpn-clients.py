@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from lib.openvpn_pki import issue_client, issued_clients, renew_client, revoke_client, export_client_profile
+from lib.openvpn_pki import issue_client, issued_clients, renew_client, revoke_client, export_client_profile, reload_openvpn_instances
 
 
 def main():
@@ -44,8 +44,12 @@ def main():
             print(f"Created private client profile: {profile}")
         elif args.action == "revoke":
             crl = revoke_client(args.pki_dir, args.name)
+            restarted = reload_openvpn_instances()
             print(f"Revoked {args.name}; updated CRL: {crl}")
-            print("Ensure the running OpenVPN service reloads this CRL before treating access as revoked.")
+            if restarted:
+                print("Restarted managed listeners (all sessions on those listeners were disconnected): " + ", ".join(restarted))
+            else:
+                print("No managed OpenVPN listeners were active; the updated CRL will be loaded on their next start.")
         else:
             for item in issued_clients(args.pki_dir):
                 print(f"{item['name']}\t{item['status']}")
