@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import stat
 import subprocess
+import sys
 
 CLIENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}\Z")
 EASYRSA = Path("/usr/share/easy-rsa/easyrsa")
@@ -166,7 +167,7 @@ def export_client_profile(pki_dir, name, *, host, port, transport, server_name,
     if script_info.st_uid != owner_uid or script_info.st_mode & 0o022:
         raise PermissionError("OpenVPN profile renderer must be administrator-owned and not writable")
     runner([
-        os.sys.executable, str(script), "--host", host, "--port", str(port),
+        sys.executable, str(script), "--host", host, "--port", str(port),
         "--transport", transport, "--server-name", server_name,
         "--ca", str(ca), "--cert", str(cert), "--key", str(key),
         "--tls-crypt", str(tls_key), "--output", str(output),
