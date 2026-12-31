@@ -13,8 +13,12 @@ Do not open a public issue or pull request containing credentials, private
 keys, personal data, server addresses, or exploit details.
 
 Use GitHub's **Report a vulnerability** feature on this repository to submit
-a private security advisory. Include the affected commit, component, impact,
-and safe reproduction steps. Do not include working secrets in the report.
+a private security advisory once private vulnerability reporting is enabled
+in the repository's security settings. Include the affected commit,
+component, impact, and safe reproduction steps. Do not include working
+secrets in the report. Until that feature is enabled, do not publish sensitive
+details in issues or pull requests; contact the maintainer through the
+official project contact route.
 
 ## Secret handling
 
