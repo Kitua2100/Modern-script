@@ -46,7 +46,8 @@ class XrayAccountTests(unittest.TestCase):
     def test_only_enabled_unexpired_credentials_are_selected(self):
         self.add_account("alice", "vless")
         self.add_account("bob", "trojan")
-        self.add_account("carol", "vless", expiry=int(time.time()) - 1)
+        self.add_account("carol", "vless")
+        self.db.execute("UPDATE accounts SET expires_at=? WHERE username=?", (int(time.time()) - 1, "carol"))
         for username in ("alice", "bob", "carol"):
             ensure_xray_credential(self.db, username)
         change_account(self.db, "alice", "activate")
