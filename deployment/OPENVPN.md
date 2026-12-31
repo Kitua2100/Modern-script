@@ -66,8 +66,8 @@ sudo python3 deployment/manage-openvpn-clients.py --pki-dir /etc/openvpn/server/
 sudo python3 deployment/manage-openvpn-clients.py --pki-dir /etc/openvpn/server/modern-script revoke alice
 sudo install -d -o root -g root -m 0700 /root/openvpn-clients
 sudo python3 deployment/manage-openvpn-clients.py --pki-dir /etc/openvpn/server/modern-script export alice \
-  --host vpn.example.com --port 1194 --transport udp --server-name modern-vpn \\
-  --tls-crypt /etc/openvpn/server/modern-script/tls-crypt.key \\
+  --host vpn.example.com --port 1194 --transport udp --server-name modern-vpn \
+  --tls-crypt /etc/openvpn/server/modern-script/tls-crypt.key \
   --output /root/openvpn-clients/alice.ovpn
 ```
 
@@ -76,8 +76,7 @@ directory with mode 0700. It does not initialize or replace a CA and refuses
 to overwrite existing client artifacts. Exported .ovpn profiles embed the
 client private key and TLS crypt key, so keep them in a private directory and
 transfer them securely. Easy-RSA passphrase prompts remain interactive;
-protect the CA key and keep
-the CA signing key off a public VPN host where practical.
+protect the CA key and, where practical, keep the CA signing key off a public VPN host.
 
 Revocation updates the PKI CRL, but that alone does not prove the running
 OpenVPN process has loaded the new CRL. Verify the service's CRL reload or
