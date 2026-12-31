@@ -17,7 +17,7 @@ jobs:
       - name: Validate panel syntax
         run: bash -n menu.sh
       - name: Check panel exit
-        run: printf '0\n' | bash menu.sh
+        run: printf '0\n' | bash menu.sh >/dev/null
       - name: Test subscription database
         run: python3 -m unittest discover -s tests
       - name: Check premium panel startup and exit
