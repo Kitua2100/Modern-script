@@ -79,7 +79,6 @@ def main():
     validate_database_file(database)
     with sqlite3.connect(database) as db:
         active = {name: (password, port) for name,password,port in active_shadowsocks_clients(db)}
-        known = {row[0] for row in all_shadowsocks_accounts(db)}
     with (ROOT / "sync.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         for path in CLIENTS.glob("*.json"):
@@ -95,17 +94,18 @@ def main():
                 raise SystemExit("Refusing symlinked Shadowsocks config for " + username)
             config = {"server": listen, "server_port": port, "password": password,
                       "method": "aes-256-gcm", "timeout": 300}
-            data = (json.dumps(config, sort_keys=True, indent=2) + "\\n").encode("ascii")
+            data = (json.dumps(config, sort_keys=True, indent=2) + "\n").encode("ascii")
             changed = True
             if path.exists():
                 old = path.lstat()
                 if not stat.S_ISREG(old.st_mode) or old.st_uid != 0 or old.st_gid != group.gr_gid or stat.S_IMODE(old.st_mode) != 0o640:
                     raise SystemExit("Unsafe Shadowsocks config for " + username)
                 changed = path.read_bytes() != data
+            state = subprocess.run(["/usr/bin/systemctl", "is-active", "--quiet", UNIT + username + ".service"],
+                                   check=False, timeout=15, capture_output=True)
             if changed:
                 atomic_write(path, data, group.gr_gid)
-                state = subprocess.run(["/usr/bin/systemctl", "is-active", "--quiet", UNIT + username + ".service"],
-                                       check=False, timeout=15, capture_output=True)
+            if changed or state.returncode != 0:
                 systemctl("restart" if state.returncode == 0 else "start", username)
         print("Shadowsocks services reconciled: " + str(len(active)) + " active.")
 
