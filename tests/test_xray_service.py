@@ -31,8 +31,7 @@ class XrayServiceLifecycleTests(unittest.TestCase):
         config = desired_ws_config(self.db, "vpn.example.com")
         by_protocol = {item["protocol"]: item["settings"]["clients"] for item in config["inbounds"]}
         self.assertEqual(len(by_protocol["vless"]), 1)
-        self.assertEqual(by_protocol["vmess"], [])
-        self.assertEqual(by_protocol["trojan"], [])
+        self.assertEqual(set(by_protocol), {"vless"})
 
     def test_all_three_protocols_are_selected(self):
         for username, protocol in (("alice", "vmess"), ("bob", "vless"), ("carol", "trojan")):
@@ -45,7 +44,7 @@ class XrayServiceLifecycleTests(unittest.TestCase):
         self.add("alice", "vless")
         change_account(self.db, "alice", "deactivate")
         config = desired_ws_config(self.db, "vpn.example.com")
-        self.assertEqual(config["inbounds"][1]["settings"]["clients"], [])
+        self.assertEqual(config["inbounds"], [])
 
     def test_database_initialization_enables_foreign_key_cleanup(self):
         from lib.database import initialize_all
