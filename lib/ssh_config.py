@@ -1,6 +1,7 @@
 """Generate a candidate OpenSSH policy for password-authenticated SSH accounts."""
 def candidate_config():
-    return """Match Group msvpn_clients
+    return """PasswordAuthentication no
+Match Group msvpn_clients
     AuthenticationMethods password
     PasswordAuthentication yes
     KbdInteractiveAuthentication no
