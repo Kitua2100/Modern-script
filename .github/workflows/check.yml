@@ -17,20 +17,20 @@ jobs:
       - name: Validate panel syntax
         run: bash -n menu.sh
       - name: Check panel exit
-        run: printf '0\n' | bash menu.sh
+        run: printf '0\n' | bash menu.sh >/dev/null
       - name: Test subscription database
         run: python3 -m unittest discover -s tests
       - name: Check premium panel startup and exit
         run: |
-          sudo install -d -o root -g root -m 0755 /opt/modern-script
-          sudo cp -a "$GITHUB_WORKSPACE/." /opt/modern-script/
-          sudo chown -R root:root /opt/modern-script
-          sudo chmod -R go-w /opt/modern-script
+          sudo install -d -o root -g root -m 0700 /root/modern-script
+          sudo cp -a "$GITHUB_WORKSPACE/." /root/modern-script/
+          sudo chown -R root:root /root/modern-script
+          sudo chmod -R go-w /root/modern-script
           if sudo -H python3 "$GITHUB_WORKSPACE/premium.py" </dev/null; then
             echo "Refused checkout unexpectedly ran as root" >&2
             exit 1
           fi
-          printf '0\n' | sudo -H python3 /opt/modern-script/premium.py
+          printf '0\n' | sudo -H python3 /root/modern-script/premium.py
       - name: Check base installer syntax and plan
         run: |
           bash -n lib/install.sh
