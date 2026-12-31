@@ -14,7 +14,7 @@ from pathlib import Path
 
 SNAPSHOT = Path("/run/modern-openvpn-auth/users.json")
 ROUNDS = 260000
-USERNAME = re.compile(r"[a-z][a-z0-9_-]{0,23}\\Z")
+USERNAME = re.compile(r"[a-z][a-z0-9_-]{0,23}\Z")
 
 def authenticate(auth_file):
     path = Path(auth_file)
