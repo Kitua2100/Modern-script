@@ -1,0 +1,14 @@
+[Unit]
+Description=Synchronize active VMess, VLESS and Trojan subscriptions
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -B /opt/modern-script/deployment/sync-xray-ws.py
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/etc/modern-xray-ws
+CapabilityBoundingSet=CAP_CHOWN
+UMask=0077
