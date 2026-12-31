@@ -103,7 +103,7 @@ def main():
     users = {name: {"salt": base64.b64encode(salt).decode("ascii"),
                     "password_hash": base64.b64encode(digest).decode("ascii"),
                     "expires_at": expiry} for name,salt,digest,expiry in rows}
-    data = (json.dumps({"format": 1, "users": users}, sort_keys=True, indent=2) + "\\n").encode("ascii")
+    data = (json.dumps({"format": 1, "users": users}, sort_keys=True, indent=2) + "\n").encode("ascii")
     previous_users = {}
     if SNAPSHOT.is_symlink():
         raise SystemExit("Refusing symlinked OpenVPN auth snapshot")
@@ -112,15 +112,11 @@ def main():
         if not stat.S_ISREG(previous_info.st_mode) or previous_info.st_uid != 0 or previous_info.st_gid != group.gr_gid or stat.S_IMODE(previous_info.st_mode) != 0o640:
             raise SystemExit("Unsafe existing OpenVPN auth snapshot")
         previous_data = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
-        previous_users = previous_data.get("users", {}) if previous_data.get("format") == 1 else {}
+        if not isinstance(previous_data, dict) or previous_data.get("format") != 1 or not isinstance(previous_data.get("users"), dict):
+            raise ValueError("Existing OpenVPN auth snapshot is invalid")
+        previous_users = previous_data["users"]
     rotated = {name for name, record in users.items()
                if name in previous_users and previous_users[name].get("password_hash") != record["password_hash"]}
-    if SNAPSHOT.is_symlink():
-        raise SystemExit("Refusing symlinked OpenVPN auth snapshot")
-    if SNAPSHOT.exists():
-        old = SNAPSHOT.lstat()
-        if not stat.S_ISREG(old.st_mode) or old.st_uid != 0 or old.st_gid != group.gr_gid or stat.S_IMODE(old.st_mode) != 0o640:
-            raise SystemExit("Unsafe OpenVPN auth snapshot")
     if (ROOT / "sync.lock").is_symlink():
         raise SystemExit("Refusing symlinked OpenVPN sync lock")
     with (ROOT / "sync.lock").open("a") as lock:
