@@ -1,0 +1,18 @@
+[Unit]
+Description=Synchronize active OpenVPN subscription credentials and sessions
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=openvpn-auth
+ExecStart=/usr/bin/python3 -B /opt/modern-script/deployment/sync-openvpn-auth.py
+RuntimeDirectory=modern-openvpn-auth
+RuntimeDirectoryMode=0750
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/run/modern-openvpn-auth
+CapabilityBoundingSet=CAP_CHOWN
+UMask=0077
