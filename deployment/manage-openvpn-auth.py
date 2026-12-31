@@ -22,11 +22,11 @@ def private_output(path):
         raise PermissionError("Output directory must be root-owned and private")
     return path
 
-def write_password(path, password):
+def write_password(path, username, password):
     path = private_output(path)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="ascii") as stream:
-        stream.write(password + "\\n")
+        stream.write(username + "\n" + password + "\n")
         stream.flush()
         os.fsync(stream.fileno())
     print("OpenVPN password written with mode 0600: " + str(path))
@@ -37,7 +37,7 @@ def credential_action(username, output, rotate=False):
     with sqlite3.connect(database) as db:
         db.execute("PRAGMA foreign_keys=ON")
         password = (rotate_openvpn_credential if rotate else issue_openvpn_credential)(db, username)
-    write_password(output, password)
+    write_password(output, username, password)
 
 def check_pki_file(path, private=False):
     info = path.lstat()
@@ -56,6 +56,13 @@ def export_profile(args):
     pki = Path(args.pki_dir)
     if not pki.is_absolute() or pki.is_symlink():
         raise ValueError("Use an absolute, non-symlinked PKI directory")
+    pki_info = pki.lstat()
+    issued_info = (pki / "issued").lstat()
+    private_info = (pki / "private").lstat()
+    if (not stat.S_ISDIR(pki_info.st_mode) or pki_info.st_uid != 0
+            or not stat.S_ISDIR(issued_info.st_mode) or issued_info.st_uid != 0
+            or not stat.S_ISDIR(private_info.st_mode) or private_info.st_uid != 0):
+        raise PermissionError("OpenVPN PKI directories must be administrator-owned")
     ca = pki / "ca.crt"
     cert = pki / "issued" / (args.username + ".crt")
     key = pki / "private" / (args.username + ".key")
