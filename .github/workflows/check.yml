@@ -53,7 +53,9 @@ jobs:
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" -w /src "$VPS_TEST_IMAGE" bash -ec '
               apt-get update
-              apt-get install -y --no-install-recommends python3 ca-certificates systemd passwd
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 ca-certificates systemd passwd shadowsocks-libev
+              groupadd --system modern-shadowsocks
+              useradd --system --gid modern-shadowsocks --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin modern-shadowsocks
               source lib/platform.sh
               detect_platform
               bash genz.sh --plan
