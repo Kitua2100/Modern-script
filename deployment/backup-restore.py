@@ -101,6 +101,8 @@ def snapshot_managed_ssh_identities(database, destination):
     if group is None or gshadow is None:
         raise RuntimeError("Managed SSH group records are missing")
     group_fields = group.split(":")
+    if len(group_fields) != 4:
+        raise RuntimeError("Managed SSH group record is malformed")
     for username, uid in owned:
         passwd = files["passwd"].get(username)
         shadow = files["shadow"].get(username)
@@ -258,7 +260,11 @@ def restore_backup(source, destination):
         if manifest.get("format") != 1 or not isinstance(manifest.get("files"), list):
             raise ValueError("Unsupported backup manifest")
         ssh_snapshot = destination / "root/.modern-script/ssh-identities.json"
+        if ssh_snapshot.is_symlink():
+            raise ValueError("Managed SSH identity snapshot must not be a symlink")
         if ssh_snapshot.exists():
+            if not ssh_snapshot.is_file():
+                raise ValueError("Managed SSH identity snapshot is not a regular file")
             ssh_data = json.loads(ssh_snapshot.read_text(encoding="utf-8"))
             if ssh_data.get("format") != 1 or not isinstance(ssh_data.get("users"), list):
                 raise ValueError("Managed SSH identity snapshot is invalid")
