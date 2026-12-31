@@ -45,6 +45,13 @@ def systemctl(action):
     subprocess.run(["/usr/bin/systemctl", action, SERVICE], check=True, timeout=45)
 
 def read_domain():
+    try:
+        info = DOMAIN_FILE.lstat()
+    except FileNotFoundError:
+        raise SystemExit("Missing /etc/modern-xray-ws/domain.env")
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0
+            or stat.S_IMODE(info.st_mode) & 0o077):
+        raise SystemExit("Unsafe domain file; expected root-owned mode 0600")
     values = {}
     for line in DOMAIN_FILE.read_text(encoding="utf-8").splitlines():
         line = line.strip()
