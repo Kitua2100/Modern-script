@@ -38,10 +38,6 @@ def require_trusted_checkout():
                 )
 
 
-if os.geteuid() != 0:
-    raise SystemExit("Run the shared subscription panel with sudo -H.")
-require_trusted_checkout()
-
 from lib.accounts import initialize, create_account, list_accounts, change_account, search_accounts, expire_accounts
 
 from lib.database import initialize_all
@@ -141,6 +137,7 @@ def menu(db):
 def main():
     if os.geteuid() != 0:
         raise SystemExit("Run the shared subscription panel with sudo -H so it uses the administrator database.")
+    require_trusted_checkout()
     path = prepare_database()
     with closing(sqlite3.connect(path)) as db:
         initialize_all(db)
