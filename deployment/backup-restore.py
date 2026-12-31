@@ -32,6 +32,8 @@ def configured_paths():
         Path("/etc/openvpn/server/modern-script"),
         Path("/etc/openvpn/server/modern-tcp.conf"),
         Path("/etc/openvpn/server/modern-udp.conf"),
+        Path("/etc/tmpfiles.d/modern-openvpn.conf"),
+        Path("/usr/local/libexec/modern-openvpn-auth"),
         Path("/etc/letsencrypt/live"),
         Path("/etc/letsencrypt/archive"),
         Path("/etc/letsencrypt/renewal"),
