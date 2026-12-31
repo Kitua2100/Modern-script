@@ -63,7 +63,7 @@ jobs:
           done
           (cd dist && sha256sum modern-script-linux-*.tar.gz > checksums.txt)
       - name: Install cosign
-        uses: sigstore/cosign-installer@v3.10.0
+        uses: sigstore/cosign-installer@v4.1.4
       - name: Sign release checksums with GitHub OIDC
         run: cosign sign-blob --yes --bundle dist/checksums.txt.sigstore.json dist/checksums.txt
       - name: Attest release checksums
