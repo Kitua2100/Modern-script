@@ -35,7 +35,7 @@ jobs:
         run: |
           bash -n lib/install.sh
           bash -n deployment/install-vmess.sh
-          python3 -m py_compile deployment/sync-xray-ws.py deployment/backup-restore.py
+          python3 -m py_compile deployment/sync-xray-ws.py deployment/manage-wireguard.py deployment/sync-wireguard.py deployment/backup-restore.py
           bash genz.sh --plan
 
   os-compatibility:
@@ -64,6 +64,6 @@ jobs:
               systemd-analyze verify deployment/modern-vmess.service
               groupadd --system modern-xray-ws
               useradd --system --gid modern-xray-ws --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin modern-xray-ws
-              systemd-analyze verify deployment/modern-xray-ws.service deployment/modern-xray-ws-sync.service deployment/modern-xray-ws-sync.timer
+              systemd-analyze verify deployment/modern-xray-ws.service deployment/modern-xray-ws-sync.service deployment/modern-xray-ws-sync.timer deployment/modern-wireguard-sync.service deployment/modern-wireguard-sync.timer
               PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
             '
