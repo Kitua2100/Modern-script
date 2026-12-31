@@ -76,7 +76,7 @@ no public key is required. Run the panel with `sudo -H` so it can provision
 managed SSH users and share the root-owned database with the expiry timer.
 Other protocol records remain metadata-only until their respective live
 integrations are configured. See the [SSH guide](deployment/SSH.md) for setup.
-The panel stores records under the running account's `~/.modern-script/accounts.db`.
+The panel runs with `sudo -H` and stores records in the administrator-owned `~/.modern-script/accounts.db` (normally `/root/.modern-script/accounts.db`). Existing non-root databases require a reviewed migration; they are not copied automatically.
 Use the [standalone VMess guide](deployment/VMESS.md) for VMess credential management.
 The shared WebSocket bundle uses its own credential files. Account-sharing
 limits are not enforced by live services yet. The
