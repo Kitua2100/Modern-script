@@ -41,13 +41,6 @@ protocol_systemd_version() {
     printf '%s\n' "${version%% *}"
 }
 
-require_vmess_systemd() {
-    local version="$1"
-    if [[ ! "$version" =~ ^[0-9]+$ ]] || (( 10#$version < 247 )); then
-        printf '%s\n' 'The standalone VMess unit requires systemd 247 or later.' >&2
-        return 1
-    fi
-}
 
 check_web_certificate() {
     local certificate="$1" key="${1%/*}/privkey.pem" expiry
