@@ -14,7 +14,7 @@ where applicable, and the VPS firewall.
 | WireGuard | [WireGuard service preview](WIREGUARD.md) | Verify the handshake, tunnel traffic, restart recovery and peer removal. |
 | VLESS and Trojan over TLS | [Direct TLS preview](XRAY-TLS.md) | Verify both authenticated paths and rejection of wrong credentials. |
 | VMess, VLESS and Trojan over WebSocket | See below | Verify each HTTPS route and reject a wrong path and a wrong credential. |
-| Shadowsocks | See below | Verify an authenticated TCP transfer and an application-level response using UDP relay. |
+| Shadowsocks | [Managed account lifecycle](SHADOWSOCKS-ACCOUNT-LIFECYCLE.md) | Verify authenticated TCP and UDP traffic, invalid password, suspension, expiry and reboot recovery. |
 
 ## Xray WebSocket and Nginx
 
