@@ -7,7 +7,7 @@ source "$BASE/lib/preflight.sh"
 dashboard() {
     printf '\n========================================\n'
     printf '       FRANCIS TECHNOLOGIES KENYA\n'
-    printf 'Developer WhatsApp: +254717640862\n'
+    printf 'Developer WhatsApp: https://wa.me/254717640862\n'
     printf '       Server Management | Pre-alpha\n'
     printf '========================================\n'
     printf 'Hostname: %s\n' "$(hostname)"
