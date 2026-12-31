@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lib.database_path import database_path, validate_database_file
-from lib.shadowsocks_accounts import active_shadowsocks_clients, all_shadowsocks_accounts
+from lib.shadowsocks_accounts import active_shadowsocks_clients
 
 ROOT = Path("/etc/modern-shadowsocks")
 CLIENTS = ROOT / "clients"
