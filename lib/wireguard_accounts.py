@@ -1,7 +1,7 @@
 """WireGuard peer registry and active subscription selection."""
 import ipaddress
 import time
-from lib.vpn_transport import wireguard_key
+from lib.vpn_transport import PRIVATE_NETWORKS, wireguard_key
 
 def initialize_wireguard_accounts(db):
     db.execute("""CREATE TABLE IF NOT EXISTS wireguard_peers (
@@ -17,7 +17,7 @@ def register_wireguard_peer(db, username, public_key, address, now=None):
         raise ValueError("WireGuard subscription required")
     key = wireguard_key(public_key)
     ip = ipaddress.IPv4Address(address)
-    if not any(ip in network for network in __import__("lib.vpn_transport", fromlist=["PRIVATE_NETWORKS"]).PRIVATE_NETWORKS):
+    if not any(ip in network for network in PRIVATE_NETWORKS):
         raise ValueError("Private WireGuard peer address required")
     now = int(time.time()) if now is None else now
     with db:
