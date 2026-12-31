@@ -11,7 +11,7 @@ then clone the repository and run the compatibility check:
 
 ```bash
 sudo apt-get update
-sudo apt-get install --no-remove --no-install-recommends git python3
+sudo apt-get install --no-install-recommends git python3
 git clone https://github.com/Kitua2100/Modern-script.git
 cd Modern-script
 bash genz.sh --check
@@ -29,11 +29,16 @@ and subscription panel. For the optional base package installer, review
 
 ## Compatibility
 
-- **Target OS:** Ubuntu 20.04, 22.04, 24.04, and 26.04 LTS, plus Debian 12
-  and 13. Ubuntu 20.04 requires applicable security maintenance. Debian 11
-  is available for diagnostics only.
-- **Target architectures:** AMD64 and ARM64. Check the test matrix before
-  deploying to an unverified image, architecture, or provider.
+- **Ubuntu target releases:** 20.04, 22.04, 24.04, 26.04 LTS and 26.10.
+  Ubuntu 20.04 requires applicable Ubuntu Pro / ESM coverage.
+- **Debian target releases:** 12 and 13. Debian 11 is diagnostics-only and
+  cannot run the package installer.
+- **Architectures:** AMD64 and ARM64. Each architecture and protocol requires
+  its own acceptance evidence; a container preview is not a live VPS test.
+- **Release policy:** support follows upstream security-maintenance windows.
+  New Ubuntu and Debian releases are added to the compatibility matrix after
+  their images and package/service behavior are tested. End-of-life releases
+  are not installation targets.
 - **Live baseline:** Oracle Ubuntu 24.04.5 AMD64 passed controlled protocol
   tests. Other platforms are tracked in the
   [compatibility guide](deployment/VPS-COMPATIBILITY.md).
@@ -113,5 +118,3 @@ See the [legacy compatibility comparison](deployment/LEGACY-COMPARISON.md)
 for differences between the projects.
 
 Developer WhatsApp: **+254717640862**.
-
-A license for Modern-script has not been published in this repository.
