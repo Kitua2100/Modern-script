@@ -99,7 +99,7 @@ def main():
         gid = group.gr_gid
         if path.exists():
             old = path.lstat()
-            if (not stat.S_ISREG(old.st_mode) or old.st_uid != 0 or old.st_mode & 0o007):
+            if (not stat.S_ISREG(old.st_mode) or old.st_uid != 0 or old.st_mode & 0o022):
                 raise SystemExit("Unsafe existing Xray configuration")
             if path.read_bytes() == data and old.st_gid == gid and stat.S_IMODE(old.st_mode) == 0o640:
                 try:
