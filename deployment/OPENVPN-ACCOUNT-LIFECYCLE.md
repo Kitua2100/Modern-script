@@ -100,9 +100,13 @@ disconnected after reconciliation; renewal/reactivation restores access;
 password rotation disconnects old sessions; and reboot restores the timer
 and management sockets. Test TCP and UDP separately.
 
-This does not automatically revoke the client certificate in the offline CA
-CRL. Certificate revocation remains a separate PKI operation. The database
-authentication gate is what enforces subscription expiry and suspension.
+Certificate revocation uses the protected Easy-RSA PKI manager. After
+updating the CRL, the manager restarts only the active Modern-script TCP/UDP
+OpenVPN listeners so they reload the CRL. This deliberately disconnects all
+sessions on those managed listeners; the revoked certificate is then rejected
+on reconnect. Unmanaged OpenVPN instances are never restarted. Subscription
+expiry and suspension remain enforced by the database authentication gate
+and the 30-second session reconciler.
 Do not enable this mode on an existing OpenVPN server until its client
 profiles have been reissued with auth-user-pass and the staging acceptance
 checks have passed.
