@@ -75,7 +75,7 @@ def main():
                 atomic_write(CONFIG.with_name("modern-wg.previous.conf"), CONFIG.read_bytes())
             atomic_write(CONFIG, data)
         stripped = run(["/usr/bin/wg-quick", "strip", "modern-wg"]).stdout
-        fd, temp_name = tempfile.mkstemp(prefix="modern-wg-", dir="/run")
+        fd, temp_name = tempfile.mkstemp(prefix="modern-wg-", dir="/run/modern-wireguard-sync")
         try:
             os.fchmod(fd, 0o600)
             with os.fdopen(fd, "wb") as stream:
