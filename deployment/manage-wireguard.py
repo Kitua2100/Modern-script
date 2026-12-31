@@ -27,11 +27,11 @@ def safe_root_file(path, mode=0o600):
 def read_settings():
     safe_root_file(BASE)
     text = BASE.read_text(encoding="ascii")
-    if len(re.findall(r"(?m)^\\s*\\[Interface\\]\\s*$", text)) != 1 or re.search(r"(?m)^\\s*\\[Peer\\]\\s*$", text):
+    if len(re.findall(r"(?m)^\s*\[Interface\]\s*$", text)) != 1 or re.search(r"(?m)^\s*\[Peer\]\s*$", text):
         raise ValueError("Base WireGuard config must contain one Interface and no Peer sections")
-    address_match = re.search(r"(?mi)^Address\\s*=\\s*([^,\\s]+)", text)
-    private_match = re.search(r"(?mi)^PrivateKey\\s*=\\s*(\\S+)", text)
-    port_match = re.search(r"(?mi)^ListenPort\\s*=\\s*(\\d+)", text)
+    address_match = re.search(r"(?mi)^Address\s*=\s*([^,\s]+)", text)
+    private_match = re.search(r"(?mi)^PrivateKey\s*=\s*(\S+)", text)
+    port_match = re.search(r"(?mi)^ListenPort\s*=\s*(\d+)", text)
     if not address_match or not private_match or not port_match:
         raise ValueError("Base config requires Address, PrivateKey and ListenPort")
     interface = ipaddress.IPv4Interface(address_match.group(1))
@@ -48,12 +48,12 @@ def read_settings():
         if sep and key.strip() in ("ENDPOINT", "DNS"):
             values[key.strip()] = value.strip()
     endpoint = values.get("ENDPOINT", "")
-    if not endpoint or any(ch in endpoint for ch in " \\t\\r\\n;$`"):
+    if not endpoint or any(ch in endpoint for ch in " \t\r\n;$`"):
         raise ValueError("Set a valid ENDPOINT in /etc/wireguard/modern-wg.endpoint")
     dns = values.get("DNS", "")
     if dns and not re.fullmatch(r"[0-9a-fA-F:.]+", dns):
         raise ValueError("DNS must be an IP address")
-    return text.rstrip() + "\\n", interface, private_key, port, endpoint, dns
+    return text.rstrip() + "\n", interface, private_key, port, endpoint, dns
 
 def run_wg(args, input_text=None):
     result = subprocess.run([WG, *args], input=input_text, text=True, capture_output=True, check=True, timeout=15)
@@ -90,11 +90,11 @@ def issue(username):
             print("WireGuard peer already provisioned: " + existing[1])
             return
         private_key = wireguard_key(run_wg(["genkey"]))
-        public_key = wireguard_key(run_wg(["pubkey"], private_key + "\\n"))
+        public_key = wireguard_key(run_wg(["pubkey"], private_key + "\n"))
         address = allocate_address(db, interface.network, interface.ip)
         fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         try:
-            os.write(fd, (private_key + "\\n").encode("ascii"))
+            os.write(fd, (private_key + "\n").encode("ascii"))
             os.fsync(fd)
         finally:
             os.close(fd)
@@ -118,7 +118,7 @@ def export_profile(username, output):
     key_path = KEY_DIR / (username + ".key")
     safe_root_file(key_path)
     client_private = wireguard_key(key_path.read_text(encoding="ascii").strip())
-    server_public = wireguard_key(run_wg(["pubkey"], server_private + "\\n"))
+    server_public = wireguard_key(run_wg(["pubkey"], server_private + "\n"))
     _peer_public, address = peers[username]
     lines = ["[Interface]", "PrivateKey = " + client_private, "Address = " + address + "/32"]
     if dns:
@@ -133,7 +133,7 @@ def export_profile(username, output):
         raise PermissionError("Profile output directory must be root-owned and private")
     fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="ascii") as stream:
-        stream.write("\\n".join(lines))
+        stream.write("\n".join(lines))
         stream.flush()
         os.fsync(stream.fileno())
     print("Private WireGuard profile written with mode 0600: " + str(output))
