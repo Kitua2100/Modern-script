@@ -23,6 +23,9 @@ class OpenVPNPKITests(unittest.TestCase):
         self.binary.write_text("#!/bin/sh\nexit 0\n")
         self.binary.chmod(0o755)
         self.owner = os.getuid()
+        self.renderer = Path(self.temp.name) / "render-openvpn-client.py"
+        self.renderer.write_text("# trusted test renderer fixture\\n")
+        self.renderer.chmod(0o644)
 
     def runner(self, args, **kwargs):
         command = args[1:]
@@ -92,6 +95,7 @@ class OpenVPNPKITests(unittest.TestCase):
             self.pki, "alice", host="vpn.example.com", port=1194,
             transport="udp", server_name="modern-vpn", tls_crypt=tls,
             output=output, owner_uid=self.owner, runner=runner,
+            renderer_script=self.renderer,
         )
         self.assertEqual(result, output)
         self.assertEqual(output.stat().st_mode & 0o777, 0o600)
