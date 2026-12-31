@@ -48,12 +48,20 @@ def read_settings():
         if sep and key.strip() in ("ENDPOINT", "DNS"):
             values[key.strip()] = value.strip()
     endpoint = values.get("ENDPOINT", "")
-    if not endpoint or any(ch in endpoint for ch in " \t\r\n;$`"):
+    if not endpoint or any(ch in endpoint for ch in " \\t\\r\\n;$`"):
         raise ValueError("Set a valid ENDPOINT in /etc/wireguard/modern-wg.endpoint")
+    try:
+        endpoint_ip = ipaddress.ip_address(endpoint)
+    except ValueError:
+        if not re.fullmatch(r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}", endpoint):
+            raise ValueError("Endpoint must be a DNS hostname or IP address")
+        endpoint_host = endpoint
+    else:
+        endpoint_host = "[" + str(endpoint_ip) + "]" if endpoint_ip.version == 6 else str(endpoint_ip)
     dns = values.get("DNS", "")
     if dns and not re.fullmatch(r"[0-9a-fA-F:.]+", dns):
         raise ValueError("DNS must be an IP address")
-    return text.rstrip() + "\n", interface, private_key, port, endpoint, dns
+    return text.rstrip() + "\n", interface, private_key, port, endpoint_host, dns
 
 def run_wg(args, input_text=None):
     result = subprocess.run([WG, *args], input=input_text, text=True, capture_output=True, check=True, timeout=15)
