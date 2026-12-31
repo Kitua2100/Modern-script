@@ -17,6 +17,7 @@ class OpenVPNAccountTests(unittest.TestCase):
 
     def test_issue_and_verify(self):
         password = issue_openvpn_credential(self.db, "alice")
+        change_account(self.db, "alice", "activate")
         self.assertTrue(verify_openvpn_password(self.db, "alice", password))
         self.assertFalse(verify_openvpn_password(self.db, "alice", "wrong-password"))
         row = self.db.execute("SELECT salt,password_hash FROM openvpn_credentials").fetchone()
@@ -34,6 +35,7 @@ class OpenVPNAccountTests(unittest.TestCase):
 
     def test_rotate_invalidates_old_password(self):
         first = issue_openvpn_credential(self.db, "alice")
+        change_account(self.db, "alice", "activate")
         second = rotate_openvpn_credential(self.db, "alice")
         self.assertNotEqual(first, second)
         self.assertFalse(verify_openvpn_password(self.db, "alice", first))
