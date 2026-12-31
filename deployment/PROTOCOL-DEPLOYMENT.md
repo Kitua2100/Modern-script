@@ -24,7 +24,7 @@ same port. Preserve any unrelated active service.
 | VLESS and Trojan direct TLS | [modern-xray-tls](XRAY-TLS.md) | TCP 8443, 8444 |
 | OpenVPN | [openvpn-server@modern-tcp and openvpn-server@modern-udp](OPENVPN.md) | TCP 1194 and UDP 1194 |
 | WireGuard | [wg-quick@modern-wg](WIREGUARD.md) | UDP 51820 |
-| Shadowsocks | [modern-shadowsocks](ORACLE-TEST.md#shadowsocks) | TCP and UDP 8388 |
+| Shadowsocks | [Per-account managed services](SHADOWSOCKS-ACCOUNT-LIFECYCLE.md) | TCP and UDP ports 20000–29999 |
 
 Start each service for a controlled test before enabling it at boot. Render
 the matching client configuration and verify successful traffic and rejected
@@ -34,4 +34,4 @@ in both the provider and guest firewalls.
 
 OpenVPN and WireGuard first demonstrate tunnel traffic to the VPN server.
 Internet forwarding requires separate routing and firewall configuration.
-WireGuard peer lifecycle is integrated with the shared subscription database; OpenVPN and Shadowsocks account enforcement still require their own lifecycle integrations.
+WireGuard and Shadowsocks account lifecycles are integrated with the shared subscription database; OpenVPN account enforcement still requires its own lifecycle integration.
