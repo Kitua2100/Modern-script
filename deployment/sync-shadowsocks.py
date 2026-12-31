@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lib.database_path import database_path, validate_database_file
-from lib.shadowsocks_accounts import active_shadowsocks_clients
+from lib.shadowsocks_accounts import active_shadowsocks_clients, all_shadowsocks_accounts
 
 ROOT = Path("/etc/modern-shadowsocks")
 CLIENTS = ROOT / "clients"
@@ -79,12 +79,23 @@ def main():
     validate_database_file(database)
     with sqlite3.connect(database) as db:
         active = {name: (password, port) for name,password,port in active_shadowsocks_clients(db)}
+        known = {row[0] for row in all_shadowsocks_accounts(db)}
+    units = subprocess.run(["/usr/bin/systemctl", "list-units", "--all", "--type=service", "--no-legend",
+                            "modern-shadowsocks@*.service"], check=False, timeout=15, capture_output=True, text=True)
+    managed = set(known)
+    for line in units.stdout.splitlines():
+        unit_name = line.split(maxsplit=1)[0] if line.split() else ""
+        if unit_name.startswith(UNIT) and unit_name.endswith(".service"):
+            managed.add(unit_name[len(UNIT):-len(".service")])
+    managed.update(path.stem for path in CLIENTS.glob("*.json"))
     with (ROOT / "sync.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        for path in CLIENTS.glob("*.json"):
-            username = path.stem
-            if username not in active:
-                systemctl("stop", username)
+        for username in sorted(managed - set(active)):
+            systemctl("stop", username)
+            path = CLIENTS / (username + ".json")
+            if path.is_symlink():
+                continue
+            if path.exists():
                 file_info = path.lstat()
                 if stat.S_ISREG(file_info.st_mode) and file_info.st_uid == 0:
                     path.unlink()
