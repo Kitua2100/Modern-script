@@ -32,6 +32,7 @@ def write_password(path, username, password):
     print("OpenVPN password written with mode 0600: " + str(path))
 
 def credential_action(username, output, rotate=False):
+    private_output(output)
     database = database_path()
     validate_database_file(database)
     with sqlite3.connect(database) as db:
@@ -59,9 +60,9 @@ def export_profile(args):
     pki_info = pki.lstat()
     issued_info = (pki / "issued").lstat()
     private_info = (pki / "private").lstat()
-    if (not stat.S_ISDIR(pki_info.st_mode) or pki_info.st_uid != 0
-            or not stat.S_ISDIR(issued_info.st_mode) or issued_info.st_uid != 0
-            or not stat.S_ISDIR(private_info.st_mode) or private_info.st_uid != 0):
+    if (not stat.S_ISDIR(pki_info.st_mode) or pki_info.st_uid != 0 or stat.S_IMODE(pki_info.st_mode) != 0o700
+            or not stat.S_ISDIR(issued_info.st_mode) or issued_info.st_uid != 0 or stat.S_IMODE(issued_info.st_mode) != 0o700
+            or not stat.S_ISDIR(private_info.st_mode) or private_info.st_uid != 0 or stat.S_IMODE(private_info.st_mode) != 0o700):
         raise PermissionError("OpenVPN PKI directories must be administrator-owned")
     ca = pki / "ca.crt"
     cert = pki / "issued" / (args.username + ".crt")
@@ -70,6 +71,9 @@ def export_profile(args):
     for path, private in ((ca, False), (cert, False), (key, True), (tls_crypt, True)):
         check_pki_file(path, private)
     output = private_output(args.output)
+    renderer_info = RENDERER.lstat()
+    if not stat.S_ISREG(renderer_info.st_mode) or renderer_info.st_uid != 0 or renderer_info.st_mode & 0o022:
+        raise PermissionError("Untrusted OpenVPN client renderer")
     command = [sys.executable, str(RENDERER), "--host", args.host, "--port", str(args.port),
                "--transport", args.transport, "--server-name", args.server_name,
                "--ca", str(ca), "--cert", str(cert), "--key", str(key),
