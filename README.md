@@ -50,9 +50,9 @@ and subscription panel. For the optional base package installer, review
 | VMess, VLESS, and Trojan over WebSocket | [WebSocket, Nginx, and certificate setup](deployment/ORACLE-TEST.md#xray-websocket-and-nginx) |
 | VLESS and Trojan over direct TLS | [Direct TLS setup](deployment/XRAY-TLS.md) |
 | Password-based SSH forwarding | [Managed SSH setup](deployment/SSH.md) |
-| OpenVPN TCP and UDP | [OpenVPN server and client profiles](deployment/OPENVPN.md) |
+| OpenVPN TCP and UDP | [Subscription authentication and expiry](deployment/OPENVPN-ACCOUNT-LIFECYCLE.md) |
 | WireGuard | [WireGuard peer profiles and managed lifecycle](deployment/WIREGUARD.md) |
-| Shadowsocks TCP and UDP | [Shadowsocks service setup](deployment/ORACLE-TEST.md#shadowsocks) |
+| Shadowsocks TCP and UDP | [Managed Shadowsocks accounts](deployment/SHADOWSOCKS-ACCOUNT-LIFECYCLE.md) |
 
 See the [deployment guide](deployment/PROTOCOL-DEPLOYMENT.md) for package and
 service preparation and the [live results](deployment/ORACLE-TEST.md#live-results)
@@ -87,6 +87,10 @@ The shared WebSocket bundle uses its own credential files. Account-sharing
 limits are not enforced by live services yet. The
 [expiry comparison](deployment/LEGACY-EXPIRY.md) describes session cleanup
 and which behavior still needs a live test.
+
+## Backup and restore
+
+See the [encrypted backup and staged restore guide](deployment/BACKUP-RESTORE.md) for full account, protocol, PKI and service-configuration backups.
 
 ## Updates and troubleshooting
 

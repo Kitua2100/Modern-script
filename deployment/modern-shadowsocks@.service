@@ -1,0 +1,21 @@
+[Unit]
+Description=Modern-script Shadowsocks account %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=modern-shadowsocks
+Group=modern-shadowsocks
+ExecStart=/usr/bin/ss-server -c /etc/modern-shadowsocks/clients/%i.json -u
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
