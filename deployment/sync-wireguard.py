@@ -49,6 +49,9 @@ def run(command, **kwargs):
 def main():
     if os.geteuid() != 0:
         raise SystemExit("Administrator required")
+    directory = BASE.parent.lstat()
+    if not stat.S_ISDIR(directory.st_mode) or directory.st_uid != 0 or directory.st_mode & 0o022:
+        raise SystemExit("Unsafe /etc/wireguard directory")
     safe_file(BASE)
     base = BASE.read_text(encoding="ascii").rstrip()
     if len(re.findall(r"(?m)^\s*\[Interface\]\s*$", base)) != 1 or re.search(r"(?m)^\s*\[Peer\]\s*$", base):
@@ -72,6 +75,8 @@ def main():
     key_dir_info = KEY_DIR.lstat()
     if key_dir_info.st_uid != 0 or stat.S_IMODE(key_dir_info.st_mode) != 0o700:
         raise SystemExit("WireGuard client key directory must be root-owned mode 0700")
+    if LOCK.is_symlink():
+        raise SystemExit("Refusing symlinked WireGuard lock file")
     with LOCK.open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if CANDIDATE.exists():
