@@ -222,6 +222,8 @@ def restore_backup(source, destination):
         database_copy = destination / "root/.modern-script/accounts.db"
         if database_copy.is_symlink():
             raise ValueError("Restored account database must not be a symlink")
+        if not database_copy.exists():
+            raise ValueError("Backup does not contain the shared account database")
         if database_copy.exists():
             if not database_copy.is_file():
                 raise ValueError("Restored account database is not a regular file")
