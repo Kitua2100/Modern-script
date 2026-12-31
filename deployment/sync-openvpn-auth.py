@@ -49,7 +49,7 @@ def service_active(instance):
 
 def management_clients(path):
     info = path.lstat()
-    if not stat.S_ISSOCK(info.st_mode) or info.st_uid != 0:
+    if not stat.S_ISSOCK(info.st_mode) or info.st_uid != 0 or stat.S_IMODE(info.st_mode) != 0o600:
         raise PermissionError("Unsafe OpenVPN management socket")
     names = set()
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
@@ -57,7 +57,7 @@ def management_clients(path):
         connection.connect(str(path))
         stream = connection.makefile("rwb", buffering=0)
         stream.readline()
-        stream.write(b"status 3\\n")
+        stream.write(b"status 3\n")
         while True:
             line = stream.readline()
             if not line:
@@ -83,8 +83,10 @@ def disconnect_stale(path, active):
             connection.connect(str(path))
             stream = connection.makefile("rwb", buffering=0)
             stream.readline()
-            stream.write(("kill " + name + "\\n").encode("ascii"))
-            stream.readline()
+            stream.write(("kill " + name + "\n").encode("ascii"))
+            response = stream.readline()
+            if not response.startswith(b"SUCCESS:"):
+                raise RuntimeError("OpenVPN failed to disconnect inactive client " + name)
     return len(stale)
 
 def main():
@@ -108,6 +110,8 @@ def main():
         old = SNAPSHOT.lstat()
         if not stat.S_ISREG(old.st_mode) or old.st_uid != 0 or old.st_gid != group.gr_gid or stat.S_IMODE(old.st_mode) != 0o640:
             raise SystemExit("Unsafe OpenVPN auth snapshot")
+    if (ROOT / "sync.lock").is_symlink():
+        raise SystemExit("Refusing symlinked OpenVPN sync lock")
     with (ROOT / "sync.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         atomic_write(SNAPSHOT, data, group.gr_gid)
