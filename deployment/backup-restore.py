@@ -94,7 +94,7 @@ def snapshot_managed_ssh_identities(database, destination):
         info = path.lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_uid != 0:
             raise PermissionError("Unsafe /etc/" + name)
-        files[name] = {line.split(":", 1)[0]: line.rstrip("\\n")
+        files[name] = {line.split(":", 1)[0]: line
                        for line in path.read_text(encoding="utf-8").splitlines() if ":" in line}
     group = files["group"].get("msvpn_clients")
     gshadow = files["gshadow"].get("msvpn_clients")
