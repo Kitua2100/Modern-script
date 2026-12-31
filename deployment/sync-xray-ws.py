@@ -54,7 +54,7 @@ def read_domain():
         if sep and key.strip() == "XRAY_DOMAIN":
             values[key.strip()] = value.strip().strip(chr(34)).strip(chr(39))
     domain = values.get("XRAY_DOMAIN", "")
-    if not domain or any(ch in domain for ch in " \\t\\r\\n;$`"):
+    if not domain or any(ch in domain for ch in " \t\r\n;$`"):
         raise SystemExit("Set a valid XRAY_DOMAIN in /etc/modern-xray-ws/domain.env")
     return domain
 
@@ -88,7 +88,7 @@ def main():
             print("No active, unexpired VMess/VLESS/Trojan accounts; Xray stopped.")
             return
         validate_xray(config)
-        data = (json.dumps(config, sort_keys=True, indent=2) + "\\n").encode()
+        data = (json.dumps(config, sort_keys=True, indent=2) + "\n").encode()
         gid = group.gr_gid
         if path.exists():
             old = path.lstat()
