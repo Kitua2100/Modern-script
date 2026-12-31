@@ -52,7 +52,7 @@ and subscription panel. For the optional base package installer, review
 | SSH key-only forwarding | [Managed SSH setup](deployment/SSH.md) |
 | OpenVPN TCP and UDP | [OpenVPN server and client profiles](deployment/OPENVPN.md) |
 | WireGuard | [WireGuard peer profiles and managed lifecycle](deployment/WIREGUARD.md) |
-| Shadowsocks TCP and UDP | [Shadowsocks service setup](deployment/ORACLE-TEST.md#shadowsocks) |
+| Shadowsocks TCP and UDP | [Managed Shadowsocks accounts](deployment/SHADOWSOCKS-ACCOUNT-LIFECYCLE.md) |
 
 See the [deployment guide](deployment/PROTOCOL-DEPLOYMENT.md) for package and
 service preparation and the [live results](deployment/ORACLE-TEST.md#live-results)
