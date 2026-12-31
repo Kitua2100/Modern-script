@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 from lib.openvpn_pki import (
     issue_client, issued_clients, renew_client, revoke_client,
-    validate_client_name, validate_pki_directory,
+    validate_client_name, validate_pki_directory, export_client_profile,
 )
 
 
@@ -69,6 +69,50 @@ class OpenVPNPKITests(unittest.TestCase):
         self.assertEqual(runner.call_args.args[0][1:], ["renew", "alice"])
         with self.assertRaises(FileNotFoundError):
             renew_client(self.pki, "missing", runner=runner, binary=self.binary, owner_uid=self.owner)
+
+
+    def test_export_uses_existing_private_material_and_restricts_output(self):
+        (self.pki / "ca.crt").write_text("ca")
+        (self.pki / "issued" / "alice.crt").write_text("certificate")
+        (self.pki / "private" / "alice.key").write_text("private key")
+        tls = self.pki / "tls-crypt.key"
+        tls.write_text("tls key")
+        tls.chmod(0o600)
+        output = self.pki / "alice.ovpn"
+
+        def runner(args, **kwargs):
+            self.assertIn("--key", args)
+            self.assertIn(str(self.pki / "private" / "alice.key"), args)
+            output.write_text("private profile")
+            output.chmod(0o600)
+            return Mock(returncode=0)
+
+        result = export_client_profile(
+            self.pki, "alice", host="vpn.example.com", port=1194,
+            transport="udp", server_name="modern-vpn", tls_crypt=tls,
+            output=output, owner_uid=self.owner, runner=runner,
+        )
+        self.assertEqual(result, output)
+        self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+
+    def test_export_rejects_existing_output_and_insecure_directory(self):
+        (self.pki / "ca.crt").write_text("ca")
+        (self.pki / "issued" / "alice.crt").write_text("certificate")
+        (self.pki / "private" / "alice.key").write_text("private key")
+        tls = self.pki / "tls-crypt.key"
+        tls.write_text("tls key")
+        tls.chmod(0o600)
+        existing = self.pki / "existing.ovpn"
+        existing.write_text("old")
+        with self.assertRaises(ValueError):
+            export_client_profile(self.pki, "alice", host="vpn.example.com",
+                port=1194, transport="udp", server_name="modern-vpn",
+                tls_crypt=tls, output=existing, owner_uid=self.owner)
+        os.chmod(self.pki, 0o755)
+        with self.assertRaises(PermissionError):
+            export_client_profile(self.pki, "alice", host="vpn.example.com",
+                port=1194, transport="udp", server_name="modern-vpn",
+                tls_crypt=tls, output=self.pki / "new.ovpn", owner_uid=self.owner)
 
     def test_list_reports_revoked_and_valid_clients(self):
         (self.pki / "index.txt").write_text(
