@@ -55,12 +55,12 @@ def validate_output_parent(path):
 def passphrase_pair():
     first = getpass.getpass("Backup passphrase (minimum 16 characters): ")
     second = getpass.getpass("Confirm passphrase: ")
-    if first != second or len(first) < 16 or any(ch in first for ch in "\\r\\n\\0"):
+    if first != second or len(first) < 16 or any(ch in first for ch in "\r\n\0"):
         raise ValueError("Passphrases must match, contain at least 16 characters and have no line breaks")
     return first
 
 def gpg_process(args, passphrase, *, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL):
-    if any(ch in passphrase for ch in "\\r\\n\\0"):
+    if any(ch in passphrase for ch in "\r\n\0"):
         raise ValueError("Passphrase cannot contain line breaks or NUL")
     read_fd, write_fd = os.pipe()
     os.set_inheritable(read_fd, True)
@@ -70,7 +70,7 @@ def gpg_process(args, passphrase, *, stdin=subprocess.PIPE, stdout=subprocess.DE
     try:
         process = subprocess.Popen(command, stdin=stdin, stdout=stdout, stderr=subprocess.DEVNULL,
                                    pass_fds=(read_fd,), close_fds=True)
-        os.write(write_fd, passphrase.encode("utf-8") + b"\\n")
+        os.write(write_fd, passphrase.encode("utf-8") + b"\n")
         return process
     except BaseException:
         if process is not None and process.poll() is None:
