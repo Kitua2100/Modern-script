@@ -34,4 +34,4 @@ in both the provider and guest firewalls.
 
 OpenVPN and WireGuard first demonstrate tunnel traffic to the VPN server.
 Internet forwarding requires separate routing and firewall configuration.
-OpenVPN authentication is integrated with the shared subscription database. WireGuard and Shadowsocks account enforcement still require their own lifecycle integrations.
+Xray WebSocket, OpenVPN authentication and WireGuard peer lifecycle are integrated with the shared subscription database; Shadowsocks account enforcement still requires its own lifecycle integration.
