@@ -118,7 +118,7 @@ The original project is [Kitua2100/script](https://github.com/Kitua2100/script).
 See the [legacy compatibility comparison](deployment/LEGACY-COMPARISON.md)
 for differences between the projects.
 
-Developer WhatsApp: **+254717640862**.
+Developer WhatsApp: [+254717640862](https://wa.me/254717640862).
 
 A license for Modern-script has not been published in this repository.
 
