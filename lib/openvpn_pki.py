@@ -145,6 +145,8 @@ def export_client_profile(pki_dir, name, *, host, port, transport, server_name,
     pki = validate_pki_directory(pki_dir, owner_uid=owner_uid)
     if transport not in ("tcp", "udp"):
         raise ValueError("Transport must be tcp or udp")
+    if type(port) is not int or not 1 <= port <= 65535:
+        raise ValueError("Port must be between 1 and 65535")
     output = Path(output)
     if not output.is_absolute() or output.exists() or output.is_symlink():
         raise ValueError("Output must be a new absolute file path")
@@ -155,9 +157,11 @@ def export_client_profile(pki_dir, name, *, host, port, transport, server_name,
     if parent_info.st_uid != owner_uid or parent_info.st_mode & 0o077:
         raise PermissionError("Output directory must be administrator-owned and mode 0700")
 
+    issued_dir = _private_directory(pki, "issued", owner_uid)
+    private_dir = _private_directory(pki, "private", owner_uid)
     ca = _validate_profile_input(pki / "ca.crt", owner_uid=owner_uid)
-    cert = _validate_profile_input(pki / "issued" / f"{name}.crt", owner_uid=owner_uid)
-    key = _validate_profile_input(pki / "private" / f"{name}.key",
+    cert = _validate_profile_input(issued_dir / f"{name}.crt", owner_uid=owner_uid)
+    key = _validate_profile_input(private_dir / f"{name}.key",
                                   owner_uid=owner_uid, private=True)
     tls_key = _validate_profile_input(tls_crypt, owner_uid=owner_uid, private=True)
     script = Path(__file__).resolve().parents[1] / "deployment" / "render-openvpn-client.py"
