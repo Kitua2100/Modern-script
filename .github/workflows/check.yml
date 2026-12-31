@@ -51,11 +51,11 @@ jobs:
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" -w /src "$VPS_TEST_IMAGE" bash -ec '
               apt-get update
-              apt-get install -y --no-install-recommends python3 ca-certificates systemd systemd
+              apt-get install -y --no-install-recommends python3 ca-certificates systemd
               source lib/platform.sh
               detect_platform
               bash genz.sh --plan
-              printf '#!/bin/sh\\nexit 0\\n' > /usr/local/bin/xray
+              printf "%s\\n" "#!/bin/sh" "exit 0" > /usr/local/bin/xray
               chmod 0755 /usr/local/bin/xray
               systemd-analyze verify deployment/modern-vmess.service
               PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
