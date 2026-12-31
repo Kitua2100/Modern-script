@@ -29,10 +29,16 @@ def authenticate(auth_file):
         return False
     snapshot_info = SNAPSHOT.lstat()
     group = grp.getgrnam("openvpn-auth")
+    directory_info = SNAPSHOT.parent.lstat()
+    if (not stat.S_ISDIR(directory_info.st_mode) or directory_info.st_uid != 0
+            or directory_info.st_gid != group.gr_gid or stat.S_IMODE(directory_info.st_mode) != 0o750):
+        return False
     if (not stat.S_ISREG(snapshot_info.st_mode) or snapshot_info.st_uid != 0
             or snapshot_info.st_gid != group.gr_gid or stat.S_IMODE(snapshot_info.st_mode) != 0o640):
         return False
     snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    if snapshot.get("format") != 1 or not isinstance(snapshot.get("users"), dict):
+        return False
     record = snapshot.get("users", {}).get(username)
     if not isinstance(record, dict) or type(record.get("expires_at")) is not int or record["expires_at"] <= int(time.time()):
         return False
