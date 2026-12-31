@@ -22,7 +22,7 @@ class WireGuardPeerRegistryTests(unittest.TestCase):
         self.assertEqual(first, (key, "10.83.0.2"))
 
     def test_only_enabled_unexpired_peers_are_selected(self):
-        key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        key = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
         register_wireguard_peer(self.db, "alice", key, "10.83.0.2")
         self.assertEqual(active_wireguard_peers(self.db), [])
         change_account(self.db, "alice", "activate")
@@ -31,7 +31,7 @@ class WireGuardPeerRegistryTests(unittest.TestCase):
         self.assertEqual(active_wireguard_peers(self.db), [])
 
     def test_delete_cascades_peer_registry(self):
-        key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        key = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
         register_wireguard_peer(self.db, "alice", key, "10.83.0.2")
         change_account(self.db, "alice", "delete")
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wireguard_peers").fetchone()[0], 0)
