@@ -33,7 +33,7 @@ def main():
             print("Ensure the running OpenVPN service reloads this CRL before treating access as revoked.")
         else:
             for item in issued_clients(args.pki_dir):
-                print(f"{item['name']}\\t{item['status']}")
+                print(f"{item['name']}\t{item['status']}")
     except (ValueError, PermissionError, OSError, RuntimeError):
         parser.error("OpenVPN PKI operation failed; inspect the protected administrator journal.")
     except Exception as exc:
