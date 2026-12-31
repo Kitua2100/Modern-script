@@ -87,6 +87,10 @@ limits are not enforced by live services yet. The
 [expiry comparison](deployment/LEGACY-EXPIRY.md) describes session cleanup
 and which behavior still needs a live test.
 
+## Backup and restore
+
+See the [encrypted backup and staged restore guide](deployment/BACKUP-RESTORE.md) for full account, protocol, PKI and service-configuration backups.
+
 ## Updates and troubleshooting
 
 From the existing checkout, run:
