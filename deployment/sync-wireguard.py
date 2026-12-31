@@ -54,7 +54,7 @@ def main():
         raise SystemExit("Unsafe /etc/wireguard directory")
     safe_file(BASE)
     base = BASE.read_text(encoding="ascii").rstrip()
-    if len(re.findall(r"(?m)^\s*\[Interface\]\s*$", base)) != 1 or re.search(r"(?m)^\s*\[Peer\]\s*$", base):
+    if len(re.findall(r"(?m)^\s*\[Interface\]\s*$", base)) != 1 or re.search(r"(?m)^\s*\[Peer\]\s*$", base) or re.search(r"(?mi)^SaveConfig\s*=\s*true", base):
         raise SystemExit("Base config must contain one Interface section and no Peer sections")
     database = database_path()
     validate_database_file(database)
