@@ -5,11 +5,25 @@ Cloud (Linode), Oracle Cloud, Vultr and other providers. Use the same
 installation and configuration flow on each provider. Select any necessary
 firewall rules, IP mappings and DNS settings through the provider's own tools.
 
-## Initial platform targets
+## Supported release targets
+
+| Distribution | Installation target |
+| --- | --- |
+| Ubuntu LTS | 20.04, 22.04, 24.04 and 26.04 |
+| Ubuntu interim | 26.10, while covered by upstream maintenance |
+| Debian stable | 12 and 13 |
+| Debian 11 | Diagnostics only; package installation is blocked |
+
+Ubuntu 20.04 standard maintenance ended in May 2025. Treat it as an
+installation target only where the host has applicable Ubuntu Pro / ESM
+security coverage. End-of-life releases are not supported installation
+targets. New releases are added after their image, package and service
+compatibility is tested.
+
+## Host requirements
 
 | Layer | Target or requirement |
 | --- | --- |
-| Operating system | Ubuntu 20.04, 22.04, 24.04 and 26.04. Debian 12 and 13. Use a release with applicable security maintenance. |
 | CPU architecture | AMD64 and ARM64. Verify downloaded binaries match the VPS architecture. |
 | Service management | A running systemd instance and administrator access for package and service installation. |
 | Package sources | Working APT sources for the installed OS. Use packages and verified release artifacts appropriate for that release. |
@@ -19,12 +33,6 @@ firewall rules, IP mappings and DNS settings through the provider's own tools.
 Provider names indicate deployment targets. Host capabilities can differ
 between images, instance types and plans on the same provider. Protocol
 support is recorded per tested OS, architecture and service version.
-
-Debian 11 is recognized by platform detection for legacy diagnostics. Normal package
-installation is blocked.
-Debian ended its LTS on 31 August 2026 and standard-image package downloads
-failed in our compatibility run. Debian 11 is outside the release test
-matrix. See the [Debian LTS notice](https://www.debian.org/News/2026/20260831).
 
 ## Check a new host
 
@@ -52,7 +60,7 @@ Python tests on each target userspace. Real VPS tests are still required for
 package installation, systemd startup, ARM64 binaries, kernel networking,
 DNS and TLS, authenticated connections, revocation and reboot recovery.
 
-Run the same checklist first on the Oracle test VPS, then on other providers
-and on both architectures. Publish a support claim after the relevant host
-and protocol tests pass. If a platform differs, document the exact OS,
-architecture or network prerequisite that affects the result.
+Run the same checklist first on the separate staging VPS, then on other
+providers and on both architectures. Publish a support claim after the
+relevant host and protocol tests pass. If a platform differs, document the
+exact OS, architecture or network prerequisite that affects the result.
