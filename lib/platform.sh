@@ -5,7 +5,7 @@ detect_platform() {
     local ID="" VERSION_ID=""
     . /etc/os-release
     case "$ID:$VERSION_ID" in
-        ubuntu:20.04|ubuntu:22.04|ubuntu:24.04|ubuntu:26.04|debian:11|debian:12|debian:13) ;;
+        ubuntu:20.04|ubuntu:22.04|ubuntu:24.04|ubuntu:26.04|ubuntu:26.10|debian:11|debian:12|debian:13) ;;
         *) printf 'Unsupported or untested OS: %s %s\n' "$ID" "$VERSION_ID" >&2; return 1 ;;
     esac
     case "$(uname -m)" in
