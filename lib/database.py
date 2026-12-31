@@ -5,6 +5,7 @@ from lib.usage import initialize_usage
 from lib.admin_views import initialize_resellers
 
 from lib.vmess_accounts import initialize_vmess
+from lib.xray_accounts import initialize_xray_accounts
 
 def initialize_all(db):
     db.execute('PRAGMA foreign_keys=ON')
@@ -14,3 +15,4 @@ def initialize_all(db):
         initialize_usage(db)
         initialize_resellers(db)
         initialize_vmess(db)
+        initialize_xray_accounts(db)
