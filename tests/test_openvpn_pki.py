@@ -74,8 +74,8 @@ class OpenVPNPKITests(unittest.TestCase):
 
     def test_list_reports_revoked_and_valid_clients(self):
         (self.pki / "index.txt").write_text(
-            "V\\t20301231235959Z\\t\\t01\\tunknown\\t/CN=alice\\n"
-            "R\\t20301231235959Z\\t20261230120000Z\\t02\\tunknown\\t/CN=bob\\n"
+            "V\t20301231235959Z\t\t01\tunknown\t/CN=alice\\n"
+            "R\t20301231235959Z\t20261230120000Z\t02\tunknown\t/CN=bob\\n"
         )
         self.assertEqual(issued_clients(self.pki, owner_uid=self.owner), [
             {"name": "alice", "status": "valid"}, {"name": "bob", "status": "revoked"}
