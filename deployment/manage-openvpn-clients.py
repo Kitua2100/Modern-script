@@ -30,8 +30,8 @@ def main():
         parser.error("Run OpenVPN PKI administration as root")
     try:
         if args.action == "issue":
-            result = issue_client(args.pki_dir, args.name)
-            print(f"Issued {args.name}; private key: {result['private_key']}")
+            issue_client(args.pki_dir, args.name)
+            print(f"Issued {args.name}; export a client profile with the export command.")
         elif args.action == "renew":
             renew_client(args.pki_dir, args.name)
             print(f"Renewed {args.name}; distribute the newly issued client profile securely.")
