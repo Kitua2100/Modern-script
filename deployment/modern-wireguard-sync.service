@@ -1,0 +1,16 @@
+[Unit]
+Description=Synchronize active Modern-script WireGuard peers
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -B /opt/modern-script/deployment/sync-wireguard.py
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/etc/wireguard /etc/modern-wireguard/clients
+RuntimeDirectory=modern-wireguard-sync
+RuntimeDirectoryMode=0700
+CapabilityBoundingSet=CAP_NET_ADMIN
+UMask=0077
