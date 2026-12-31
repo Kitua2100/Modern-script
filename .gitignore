@@ -46,3 +46,14 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Go platform
+/bin/
+/dist/
+/coverage.out
+*.test
+
+# Frontend
+node_modules/
+web/dist/
+web/.vite/
