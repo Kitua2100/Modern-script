@@ -4,6 +4,7 @@ import argparse
 from contextlib import closing
 import getpass
 import os
+from pathlib import Path
 import sqlite3
 import sys
 import time
@@ -32,9 +33,11 @@ def main():
         return
     if os.geteuid() != 0:
         parser.exit(1, "Run SSH account management as root.\n")
-    db_path = Path("/root/.modern-script/accounts.db")
-    if db_path.is_symlink() or not db_path.is_file() or db_path.stat().st_uid != 0 or db_path.stat().st_mode & 0o077:
-        parser.exit(1, "Unsafe or missing root subscription database.\n")
+    db_path = database_path()
+    try:
+        validate_database_file(db_path)
+    except (OSError, PermissionError) as exc:
+        parser.exit(1, f"Unsafe or missing root subscription database: {exc}\\n")
     try:
         with closing(sqlite3.connect(f"{db_path.as_uri()}?mode=rw", uri=True)) as db:
             if args.action == "reconcile":
