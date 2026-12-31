@@ -19,6 +19,7 @@ def main():
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--transport", choices=("tcp", "udp"), required=True)
     parser.add_argument("--openvpn-version", required=True, help="Installed OpenVPN version")
+    parser.add_argument("--account-auth", action="store_true", help="Require ModernScript subscription credentials")
     args = parser.parse_args()
     match = re.fullmatch(r"(\d+)\.(\d+)(?:\.\d+)?", args.openvpn_version)
     if not match:
@@ -48,6 +49,15 @@ def main():
     for directive, value in plan.items():
         if directive != "requires_pki":
             print(f"{directive} {value}")
+    account_auth = ""
+    if args.account_auth:
+        account_auth = f"""script-security 2
+auth-user-pass-verify /usr/local/libexec/modern-openvpn-auth via-file
+username-as-common-name
+management /run/openvpn-server/modern-{args.transport}.sock unix
+user nobody
+group openvpn-auth
+"""
     print(f"""topology subnet
 ca {pki}/ca.crt
 cert {pki}/server.crt
@@ -57,7 +67,7 @@ tls-crypt {pki}/tls-crypt.key
 dh none
 remote-cert-tls client
 keepalive 10 60
-persist-key
+{account_auth}persist-key
 persist-tun
 verb 3""")
 
