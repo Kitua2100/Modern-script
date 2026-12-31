@@ -103,7 +103,18 @@ def main():
     users = {name: {"salt": base64.b64encode(salt).decode("ascii"),
                     "password_hash": base64.b64encode(digest).decode("ascii"),
                     "expires_at": expiry} for name,salt,digest,expiry in rows}
-    data = (json.dumps({"format": 1, "users": users}, sort_keys=True, indent=2) + "\n").encode("ascii")
+    data = (json.dumps({"format": 1, "users": users}, sort_keys=True, indent=2) + "\\n").encode("ascii")
+    previous_users = {}
+    if SNAPSHOT.is_symlink():
+        raise SystemExit("Refusing symlinked OpenVPN auth snapshot")
+    if SNAPSHOT.exists():
+        previous_info = SNAPSHOT.lstat()
+        if not stat.S_ISREG(previous_info.st_mode) or previous_info.st_uid != 0 or previous_info.st_gid != group.gr_gid or stat.S_IMODE(previous_info.st_mode) != 0o640:
+            raise SystemExit("Unsafe existing OpenVPN auth snapshot")
+        previous_data = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+        previous_users = previous_data.get("users", {}) if previous_data.get("format") == 1 else {}
+    rotated = {name for name, record in users.items()
+               if name in previous_users and previous_users[name].get("password_hash") != record["password_hash"]}
     if SNAPSHOT.is_symlink():
         raise SystemExit("Refusing symlinked OpenVPN auth snapshot")
     if SNAPSHOT.exists():
@@ -116,14 +127,14 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX)
         atomic_write(SNAPSHOT, data, group.gr_gid)
         disconnected = 0
-        active_names = set(users)
+        active_names = set(users) - rotated
         for instance, path in SERVICES:
             if not service_active(instance):
                 continue
             if not path.exists():
                 raise RuntimeError("Active OpenVPN service has no management socket: " + instance)
             disconnected += disconnect_stale(path, active_names)
-    print("OpenVPN auth snapshot updated; disconnected " + str(disconnected) + " inactive sessions.")
+    print("OpenVPN auth snapshot updated; disconnected " + str(disconnected) + " inactive or rotated sessions.")
 
 if __name__ == "__main__":
     try:
