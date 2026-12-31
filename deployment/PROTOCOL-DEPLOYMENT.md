@@ -22,7 +22,7 @@ same port. Preserve any unrelated active service.
 | Protocol | Service | Default deployment ports |
 | --- | --- | --- |
 | VLESS and Trojan direct TLS | [modern-xray-tls](XRAY-TLS.md) | TCP 8443, 8444 |
-| OpenVPN | [openvpn-server@modern-tcp and openvpn-server@modern-udp](OPENVPN.md) | TCP 1194 and UDP 1194 |
+| OpenVPN | [Subscription authentication and expiry](OPENVPN-ACCOUNT-LIFECYCLE.md) | TCP 1194 and UDP 1194 |
 | WireGuard | [wg-quick@modern-wg](WIREGUARD.md) | UDP 51820 |
 | Shadowsocks | [modern-shadowsocks](ORACLE-TEST.md#shadowsocks) | TCP and UDP 8388 |
 
@@ -34,4 +34,4 @@ in both the provider and guest firewalls.
 
 OpenVPN and WireGuard first demonstrate tunnel traffic to the VPN server.
 Internet forwarding requires separate routing and firewall configuration.
-WireGuard peer lifecycle is integrated with the shared subscription database; OpenVPN and Shadowsocks account enforcement still require their own lifecycle integrations.
+Xray WebSocket, OpenVPN authentication and WireGuard peer lifecycle are integrated with the shared subscription database; Shadowsocks account enforcement still requires its own lifecycle integration.
