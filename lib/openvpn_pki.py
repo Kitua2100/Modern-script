@@ -45,7 +45,6 @@ def run_easyrsa(pki_dir, arguments, *, runner=subprocess.run, binary=EASYRSA, ow
         raise ValueError("Invalid Easy-RSA operation")
     env = os.environ.copy()
     env["EASYRSA_PKI"] = str(pki)
-    env["EASYRSA_BATCH"] = "1"
     # Do not capture prompts or send secrets through argv/environment.
     return runner([executable, *arguments], env=env, check=True, timeout=180,
                   stdin=None, stdout=None, stderr=None)
