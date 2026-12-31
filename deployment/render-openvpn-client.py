@@ -39,7 +39,7 @@ def render(args):
     protocol = "tcp-client" if args.transport == "tcp" else "udp"
     lines = [
         "client",
-        *([ "auth-user-pass", "auth-nocache" ] if args.auth_user_pass else []),
+        *(["auth-user-pass", "auth-nocache"] if getattr(args, "auth_user_pass", False) else []),
         "dev tun",
         f"proto {protocol}",
         f"remote {args.host} {port_number(args.port)}",
