@@ -32,5 +32,8 @@ Remove the client peer on the test server and verify that a fresh client
 connection no longer works. Tear down the test by stopping the instance and
 removing its test ingress rule.
 
+For managed account provisioning, profile export, expiry, suspension and peer
+reconciliation, see [Managed WireGuard peer lifecycle](WIREGUARD-ACCOUNT-LIFECYCLE.md).
+
 This preview covers peer-to-peer tunnel traffic. Internet forwarding, NAT,
-premium account integration and automated peer provisioning are pending.
+per-peer traffic quotas and multi-device limits still require separate integration.
