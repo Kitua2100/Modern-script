@@ -34,4 +34,4 @@ in both the provider and guest firewalls.
 
 OpenVPN and WireGuard first demonstrate tunnel traffic to the VPN server.
 Internet forwarding requires separate routing and firewall configuration.
-These service deployments do not integrate the premium account panel.
+WireGuard peer lifecycle is integrated with the shared subscription database; OpenVPN and Shadowsocks account enforcement still require their own lifecycle integrations.
