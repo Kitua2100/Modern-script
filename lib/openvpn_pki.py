@@ -112,7 +112,8 @@ def revoke_client(pki_dir, name, *, runner=subprocess.run, binary=EASYRSA, owner
 def renew_client(pki_dir, name, *, runner=subprocess.run, binary=EASYRSA, owner_uid=0):
     name = validate_client_name(name)
     pki = validate_pki_directory(pki_dir, owner_uid=owner_uid)
-    certificate = pki / "issued" / f"{name}.crt"
+    issued_dir = _private_directory(pki, "issued", owner_uid)
+    certificate = issued_dir / f"{name}.crt"
     if certificate.is_symlink() or not certificate.is_file():
         raise FileNotFoundError("Issued client certificate not found")
     # Easy-RSA performs the renewal with its CA key/passphrase safeguards.
