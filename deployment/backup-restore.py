@@ -199,7 +199,7 @@ def restore_backup(source, destination):
     passphrase = getpass.getpass("Backup passphrase: ")
     destination.mkdir(mode=0o700)
     os.chmod(destination, 0o700)
-    process = gpg_process(["--decrypt", "--output", "- ", str(source)], passphrase, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+    process = gpg_process(["--decrypt", "--output", "-", str(source)], passphrase, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
     try:
         with tarfile.open(fileobj=process.stdout, mode="r|") as archive:
             extract_staged(archive, destination)
@@ -214,7 +214,11 @@ def restore_backup(source, destination):
         if manifest.get("format") != 1 or not isinstance(manifest.get("files"), list):
             raise ValueError("Unsupported backup manifest")
         database_copy = destination / "root/.modern-script/accounts.db"
+        if database_copy.is_symlink():
+            raise ValueError("Restored account database must not be a symlink")
         if database_copy.exists():
+            if not database_copy.is_file():
+                raise ValueError("Restored account database is not a regular file")
             db = sqlite3.connect(database_copy.as_uri() + "?mode=ro", uri=True)
             try:
                 if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
@@ -246,7 +250,7 @@ def main():
             create_backup(args.output)
         else:
             restore_backup(args.input, args.destination)
-    except (OSError, ValueError, RuntimeError, sqlite3.Error, tarfile.TarError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, RuntimeError, sqlite3.Error, tarfile.TarError, subprocess.SubprocessError, EOFError) as exc:
         parser.error(str(exc))
 
 if __name__ == "__main__":
