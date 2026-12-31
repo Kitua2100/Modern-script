@@ -20,12 +20,22 @@ def validate_client_name(name):
 
 def validate_pki_directory(path, *, owner_uid=0):
     path = Path(path)
-    if not path.is_absolute() or path.is_symlink() or not path.is_dir():
+    if not path.is_absolute() or path.is_symlink() or not path.is_dir() or path.resolve(strict=True) != path:
         raise ValueError("PKI directory must be an existing absolute, non-symlink directory")
     info = path.stat()
     if info.st_uid != owner_uid or info.st_mode & 0o077:
         raise PermissionError("PKI directory must be owned by the administrator and mode 0700")
     return path
+
+
+def _private_directory(pki, name, owner_uid):
+    directory = pki / name
+    if directory.is_symlink() or not directory.is_dir() or directory.resolve(strict=True) != directory:
+        raise ValueError(f"Unsafe PKI {name} directory")
+    info = directory.stat()
+    if info.st_uid != owner_uid or info.st_mode & 0o077:
+        raise PermissionError(f"PKI {name} directory must be administrator-owned and private")
+    return directory
 
 
 def _easyrsa_binary(binary=EASYRSA, *, owner_uid=0):
@@ -53,7 +63,7 @@ def run_easyrsa(pki_dir, arguments, *, runner=subprocess.run, binary=EASYRSA, ow
 def issued_clients(pki_dir, *, owner_uid=0):
     pki = validate_pki_directory(pki_dir, owner_uid=owner_uid)
     index = pki / "index.txt"
-    if index.is_symlink() or not index.is_file():
+    if index.is_symlink() or not index.is_file() or index.stat().st_uid != owner_uid or index.stat().st_mode & 0o022:
         raise ValueError("Easy-RSA index.txt is missing or unsafe")
     rows = []
     for line in index.read_text(encoding="utf-8").splitlines():
@@ -70,8 +80,10 @@ def issued_clients(pki_dir, *, owner_uid=0):
 def issue_client(pki_dir, name, *, runner=subprocess.run, binary=EASYRSA, owner_uid=0):
     name = validate_client_name(name)
     pki = validate_pki_directory(pki_dir, owner_uid=owner_uid)
-    issued = pki / "issued" / f"{name}.crt"
-    private = pki / "private" / f"{name}.key"
+    issued_dir = _private_directory(pki, "issued", owner_uid)
+    private_dir = _private_directory(pki, "private", owner_uid)
+    issued = issued_dir / f"{name}.crt"
+    private = private_dir / f"{name}.key"
     if issued.exists() or issued.is_symlink() or private.exists() or private.is_symlink():
         raise FileExistsError("Client certificate or private key already exists; refusing to overwrite")
     run_easyrsa(pki, ["build-client-full", name], runner=runner, binary=binary, owner_uid=owner_uid)
@@ -85,7 +97,8 @@ def issue_client(pki_dir, name, *, runner=subprocess.run, binary=EASYRSA, owner_
 def revoke_client(pki_dir, name, *, runner=subprocess.run, binary=EASYRSA, owner_uid=0):
     name = validate_client_name(name)
     pki = validate_pki_directory(pki_dir, owner_uid=owner_uid)
-    certificate = pki / "issued" / f"{name}.crt"
+    issued_dir = _private_directory(pki, "issued", owner_uid)
+    certificate = issued_dir / f"{name}.crt"
     if certificate.is_symlink() or not certificate.is_file():
         raise FileNotFoundError("Issued client certificate not found")
     run_easyrsa(pki, ["revoke", name], runner=runner, binary=binary, owner_uid=owner_uid)
