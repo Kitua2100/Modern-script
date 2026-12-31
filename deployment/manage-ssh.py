@@ -4,12 +4,37 @@ import argparse
 from contextlib import closing
 import getpass
 import os
+import stat
 from pathlib import Path
 import sqlite3
 import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+
+def require_trusted_checkout():
+    checkout = Path(__file__).resolve(strict=True).parents[1]
+    current = checkout
+    while True:
+        info = current.lstat()
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0
+                or info.st_mode & 0o022):
+            raise PermissionError("SSH management requires a root-owned, non-writable checkout")
+        if current == Path("/"):
+            break
+        current = current.parent
+    for root, directories, files in os.walk(checkout, followlinks=False):
+        for name in directories + files:
+            path = Path(root) / name
+            info = path.lstat()
+            if (stat.S_ISLNK(info.st_mode) or info.st_uid != 0
+                    or info.st_mode & 0o022):
+                raise PermissionError(f"Unsafe repository entry: {path}")
+
+
+if os.geteuid() == 0:
+    require_trusted_checkout()
 from lib.accounts import change_account
 from lib.ssh_config import candidate_config
 from lib.database_path import database_path, validate_database_file
