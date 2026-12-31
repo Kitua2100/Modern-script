@@ -4,17 +4,39 @@ import os
 import re
 import sqlite3
 import time
-from pathlib import Path
 from datetime import date, datetime, time as midnight_time, timedelta, timezone
 from contextlib import closing
-from lib.accounts import initialize, create_account, list_accounts, change_account, search_accounts, expire_accounts
+from pathlib import Path
+import stat
 
-from lib.database import initialize_all
-from lib.admin_views import dashboard_counts
-from lib.ssh_inspect import inspect_identity
-from lib.readiness import show_readiness
-from lib.integration_report import integration_report
-from lib.vmess_accounts import ensure_credential, connection_link
+
+def require_trusted_checkout():
+    """Refuse to import repository modules from a user-writable checkout."""
+    script = Path(__file__).resolve(strict=True)
+    checkout = script.parent
+    current = checkout
+    while True:
+        info = current.lstat()
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0
+                or info.st_mode & 0o022):
+            raise SystemExit(
+                "Premium management must run from a root-owned checkout "
+                "with no group/world-writable paths."
+            )
+        if current == Path("/"):
+            break
+        current = current.parent
+
+    for root, directories, files in os.walk(checkout, followlinks=False):
+        for name in directories + files:
+            path = Path(root) / name
+            info = path.lstat()
+            if (stat.S_ISLNK(info.st_mode) or info.st_uid != 0
+                    or info.st_mode & 0o022):
+                raise SystemExit(
+                    f"Unsafe repository entry; refusing root execution: {path}"
+                )
+
 
 def show(rows):
     print("Username | Protocol | Type | Expiry (UTC) | Desired status")
@@ -39,6 +61,12 @@ def ask_expiry(start):
     return premium_expiry(input("Validity in days (1-3650) or last valid UTC date (YYYY-MM-DD): ").strip(), start)
 
 def menu(db):
+    from lib.accounts import create_account, list_accounts, change_account, search_accounts, expire_accounts
+    from lib.admin_views import dashboard_counts
+    from lib.ssh_inspect import inspect_identity
+    from lib.readiness import show_readiness
+    from lib.integration_report import integration_report
+    from lib.vmess_accounts import ensure_credential, connection_link
     while True:
         print("\nFRANCIS TECHNOLOGIES KENYA — Premium management preview")
         print("Developer WhatsApp: +254717640862")
@@ -103,14 +131,12 @@ def menu(db):
             return
 
 def main():
-    os.umask(0o077)
-    directory = Path.home() / ".modern-script"
-    directory.mkdir(mode=0o700, exist_ok=True)
-    if directory.is_symlink() or directory.stat().st_uid != os.getuid() or directory.stat().st_mode & 0o077:
-        raise SystemExit("Unsafe database directory permissions")
-    path = directory / "accounts.db"
-    if path.is_symlink() or (path.exists() and (path.stat().st_uid != os.getuid() or path.stat().st_mode & 0o077)):
-        raise SystemExit("Unsafe database file permissions")
+    if os.geteuid() != 0:
+        raise SystemExit("Run the shared subscription panel with sudo -H so it uses the administrator database.")
+    require_trusted_checkout()
+    from lib.database import initialize_all
+    from lib.database_path import prepare_database
+    path = prepare_database()
     with closing(sqlite3.connect(path)) as db:
         initialize_all(db)
         menu(db)
