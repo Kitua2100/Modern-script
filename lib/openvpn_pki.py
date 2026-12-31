@@ -139,7 +139,8 @@ def _validate_profile_input(path, *, owner_uid, private=False):
 
 
 def export_client_profile(pki_dir, name, *, host, port, transport, server_name,
-                          tls_crypt, output, owner_uid=0, runner=subprocess.run):
+                          tls_crypt, output, owner_uid=0, runner=subprocess.run,
+                          renderer_script=None):
     """Create a mode-0600 self-contained .ovpn profile without printing its key."""
     name = validate_client_name(name)
     pki = validate_pki_directory(pki_dir, owner_uid=owner_uid)
@@ -164,7 +165,8 @@ def export_client_profile(pki_dir, name, *, host, port, transport, server_name,
     key = _validate_profile_input(private_dir / f"{name}.key",
                                   owner_uid=owner_uid, private=True)
     tls_key = _validate_profile_input(tls_crypt, owner_uid=owner_uid, private=True)
-    script = Path(__file__).resolve().parents[1] / "deployment" / "render-openvpn-client.py"
+    script = (Path(renderer_script) if renderer_script is not None else
+              Path(__file__).resolve().parents[1] / "deployment" / "render-openvpn-client.py")
     if script.is_symlink() or not script.is_file():
         raise PermissionError("Trusted OpenVPN profile renderer is unavailable")
     script_info = script.stat()
