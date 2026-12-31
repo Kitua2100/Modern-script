@@ -33,4 +33,4 @@ connection no longer works. Tear down the test by stopping the instance and
 removing its test ingress rule.
 
 This preview covers peer-to-peer tunnel traffic. Internet forwarding, NAT,
-premium account integration and automated peer provisioning are pending.
+per-peer traffic quotas and multi-device limits still require separate integration.
