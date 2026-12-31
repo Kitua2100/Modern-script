@@ -75,6 +75,7 @@ class OpenVPNPKITests(unittest.TestCase):
         (self.pki / "ca.crt").write_text("ca")
         (self.pki / "issued" / "alice.crt").write_text("certificate")
         (self.pki / "private" / "alice.key").write_text("private key")
+        (self.pki / "private" / "alice.key").chmod(0o600)
         tls = self.pki / "tls-crypt.key"
         tls.write_text("tls key")
         tls.chmod(0o600)
