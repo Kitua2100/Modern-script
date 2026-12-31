@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 
-CLIENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}\\Z")
+CLIENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}\Z")
 EASYRSA = Path("/usr/share/easy-rsa/easyrsa")
 
 
@@ -58,7 +58,7 @@ def issued_clients(pki_dir, *, owner_uid=0):
         raise ValueError("Easy-RSA index.txt is missing or unsafe")
     rows = []
     for line in index.read_text(encoding="utf-8").splitlines():
-        fields = line.split("\\t")
+        fields = line.split("\t")
         if len(fields) < 6:
             continue
         status, _expiry, _revoked, _serial, _filename, subject = fields[:6]
