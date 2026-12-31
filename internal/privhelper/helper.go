@@ -45,19 +45,23 @@ func rootFD(root string,allowedGID int)(int,error){
 func parentFD(root int,path string,allowedGID int)(int,string,error){
 	if err:=cleanPath(path);err!=nil{return -1,"",err}
 	parts:=strings.Split(path,"/");name:=parts[len(parts)-1]
-	if len(parts)==1 {
-        fd, err := unix.Dup(root)
-        if err != nil {
-            return -1, "", err
-        }
-        return fd, name, nil
-    }
-	how:=&unix.OpenHow{Flags:uint64(unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC|unix.O_NOFOLLOW),Resolve:unix.RESOLVE_BENEATH|unix.RESOLVE_NO_SYMLINKS|unix.RESOLVE_NO_MAGICLINKS}
-	fd,err:=unix.Openat2(root,strings.Join(parts[:len(parts)-1],"/"),how)
+	fd,err:=unix.Dup(root)
 	if err!=nil{return -1,"",err}
-	var st unix.Stat_t
-	if err=unix.Fstat(fd,&st);err!=nil{unix.Close(fd);return -1,"",err}
-	if st.Uid!=0||int(st.Gid)!=allowedGID||st.Mode&0777!=0750{unix.Close(fd);return -1,"",fmt.Errorf("parent directory ownership or permissions rejected")}
+	// Walk one directory at a time using openat + O_NOFOLLOW. Unlike
+	// openat2, this works on the Linux 5.4 kernels shipped by Ubuntu 20.04.
+	// Every lookup remains anchored to an already-open directory descriptor,
+	// so symlinks and path traversal cannot escape the managed root.
+	for _,part:=range parts[:len(parts)-1] {
+		next,openErr:=unix.Openat(fd,part,unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC|unix.O_NOFOLLOW,0)
+		if openErr!=nil{unix.Close(fd);return -1,"",openErr}
+		var st unix.Stat_t
+		if openErr=unix.Fstat(next,&st);openErr!=nil{unix.Close(next);unix.Close(fd);return -1,"",openErr}
+		if st.Mode&unix.S_IFMT!=unix.S_IFDIR||st.Uid!=0||int(st.Gid)!=allowedGID||st.Mode&0777!=0750 {
+			unix.Close(next);unix.Close(fd);return -1,"",fmt.Errorf("parent directory ownership or permissions rejected")
+		}
+		unix.Close(fd)
+		fd=next
+	}
 	return fd,name,nil
 }
 func current(parent int,name string,allowedGID int)([]byte,bool,error){
