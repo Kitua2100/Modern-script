@@ -10,5 +10,5 @@ class DatabaseTests(unittest.TestCase):
         initialize_all(db)
         initialize_all(db)
         names={row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        self.assertTrue({"accounts","account_audit","ssh_ownership","usage","reseller_assignments","xray_credentials"} <= names)
+        self.assertTrue({"accounts","account_audit","ssh_ownership","usage","reseller_assignments","xray_credentials","wireguard_peers"} <= names)
         self.assertEqual(dashboard_counts(db,100),{})
