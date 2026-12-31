@@ -39,6 +39,7 @@ def render(args):
     protocol = "tcp-client" if args.transport == "tcp" else "udp"
     lines = [
         "client",
+        *(["auth-user-pass", "auth-nocache"] if getattr(args, "auth_user_pass", False) else []),
         "dev tun",
         f"proto {protocol}",
         f"remote {args.host} {port_number(args.port)}",
@@ -67,6 +68,7 @@ def main():
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--transport", choices=("tcp", "udp"), required=True)
     parser.add_argument("--server-name", required=True, help="Server certificate common name")
+    parser.add_argument("--auth-user-pass", action="store_true", help="Require ModernScript subscription credentials")
     for flag in ("ca", "cert", "key", "tls-crypt", "output"):
         parser.add_argument(f"--{flag}", type=Path, required=True)
     args = parser.parse_args()
