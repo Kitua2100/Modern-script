@@ -41,7 +41,7 @@ def ask_expiry(start):
 def menu(db):
     while True:
         print("\nFRANCIS TECHNOLOGIES KENYA — Premium management preview")
-        print("Developer WhatsApp: +254717640862")
+        print("Developer WhatsApp: https://wa.me/254717640862")
         print("Metadata only; no live VPN access is changed.")
         print("1 Create premium\n2 Create trial\n3 Renew\n4 Activate\n5 Deactivate\n6 Delete\n7 List\n8 Search\n9 Expired\n10 Process expiry\n11 Subscription statistics\n12 Inspect SSH identity\n13 Dependency readiness\n14 Integration report\n15 Generate VMess link\n0 Return")
         try:
