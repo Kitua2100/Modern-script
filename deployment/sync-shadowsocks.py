@@ -82,6 +82,8 @@ def main():
         known = {row[0] for row in all_shadowsocks_accounts(db)}
     units = subprocess.run(["/usr/bin/systemctl", "list-units", "--all", "--type=service", "--no-legend",
                             "modern-shadowsocks@*.service"], check=False, timeout=15, capture_output=True, text=True)
+    if units.returncode != 0:
+        raise RuntimeError("Cannot enumerate Shadowsocks service instances")
     managed = set(known)
     for line in units.stdout.splitlines():
         unit_name = line.split(maxsplit=1)[0] if line.split() else ""
