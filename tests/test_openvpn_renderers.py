@@ -20,15 +20,15 @@ class OpenVPNRendererTests(unittest.TestCase):
             cert = root / "client.crt"
             key = root / "client.key"
             tls = root / "tls-crypt.key"
-            ca.write_text("-----BEGIN CERTIFICATE-----\\nQQ==\\n-----END CERTIFICATE-----\\n")
-            cert.write_text("-----BEGIN CERTIFICATE-----\\nQQ==\\n-----END CERTIFICATE-----\\n")
-            key.write_text("-----BEGIN PRIVATE KEY-----\\nQQ==\\n-----END PRIVATE KEY-----\\n")
-            tls.write_text("-----BEGIN OpenVPN Static key V1-----\\n" + ("0" * 32 + "\\n") * 16 + "-----END OpenVPN Static key V1-----\\n")
+            ca.write_text("-----BEGIN CERTIFICATE-----\nQQ==\n-----END CERTIFICATE-----\n")
+            cert.write_text("-----BEGIN CERTIFICATE-----\nQQ==\n-----END CERTIFICATE-----\n")
+            key.write_text("-----BEGIN PRIVATE KEY-----\nQQ==\n-----END PRIVATE KEY-----\n")
+            tls.write_text("-----BEGIN OpenVPN Static key V1-----\n" + ("0" * 32 + "\n") * 16 + "-----END OpenVPN Static key V1-----\n")
             args = SimpleNamespace(host="vpn.example.com", port=1194, transport="udp", server_name="server",
                                    ca=ca, cert=cert, key=key, tls_crypt=tls, auth_user_pass=True)
             profile = CLIENT.render(args)
-            self.assertIn("auth-user-pass\\n", profile)
-            self.assertIn("auth-nocache\\n", profile)
+            self.assertIn("auth-user-pass\n", profile)
+            self.assertIn("auth-nocache\n", profile)
 
     def test_server_config_can_enable_subscription_authentication(self):
         result = subprocess.run([sys.executable, str(ROOT / "deployment" / "render-openvpn.py"),
