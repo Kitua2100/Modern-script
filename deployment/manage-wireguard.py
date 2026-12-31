@@ -27,7 +27,7 @@ def safe_root_file(path, mode=0o600):
 def read_settings():
     safe_root_file(BASE)
     text = BASE.read_text(encoding="ascii")
-    if len(re.findall(r"(?m)^\s*\[Interface\]\s*$", text)) != 1 or re.search(r"(?m)^\s*\[Peer\]\s*$", text):
+    if len(re.findall(r"(?m)^\s*\[Interface\]\s*$", text)) != 1 or re.search(r"(?m)^\s*\[Peer\]\s*$", text) or re.search(r"(?mi)^SaveConfig\s*=\s*true", text):
         raise ValueError("Base WireGuard config must contain one Interface and no Peer sections")
     address_match = re.search(r"(?mi)^Address\s*=\s*([^,\s]+)", text)
     private_match = re.search(r"(?mi)^PrivateKey\s*=\s*(\S+)", text)
@@ -48,7 +48,7 @@ def read_settings():
         if sep and key.strip() in ("ENDPOINT", "DNS"):
             values[key.strip()] = value.strip()
     endpoint = values.get("ENDPOINT", "")
-    if not endpoint or any(ch in endpoint for ch in " \t\r\n;$`"):
+    if not endpoint or "%" in endpoint or any(ch in endpoint for ch in " \t\r\n;$`"):
         raise ValueError("Set a valid ENDPOINT in /etc/wireguard/modern-wg.endpoint")
     try:
         endpoint_ip = ipaddress.ip_address(endpoint)
