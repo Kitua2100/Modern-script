@@ -16,7 +16,7 @@ def initialize_openvpn_accounts(db):
     )""")
 
 def _password_record(password, salt=None):
-    if not isinstance(password, str) or not 24 <= len(password) <= 128 or any(ch in password for ch in "\\r\\n\\0"):
+    if not isinstance(password, str) or not 24 <= len(password) <= 128 or any(ch in password for ch in "\r\n\0"):
         raise ValueError("Invalid OpenVPN account password")
     salt = os.urandom(16) if salt is None else salt
     digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PBKDF2_ROUNDS, dklen=32)
@@ -44,9 +44,10 @@ def rotate_openvpn_credential(db, username, now=None):
     salt, digest = _password_record(password)
     now = int(time.time()) if now is None else now
     with db:
-        db.execute("INSERT INTO openvpn_credentials(username,salt,password_hash,created_at) VALUES (?,?,?,?)
-                   ON CONFLICT(username) DO UPDATE SET salt=excluded.salt,password_hash=excluded.password_hash,created_at=excluded.created_at",
-                   (username,salt,digest,now))
+        db.execute("""INSERT INTO openvpn_credentials(username,salt,password_hash,created_at)
+            VALUES (?,?,?,?) ON CONFLICT(username) DO UPDATE SET
+            salt=excluded.salt,password_hash=excluded.password_hash,created_at=excluded.created_at""",
+            (username,salt,digest,now))
     return password
 
 def active_openvpn_credentials(db, now=None):
