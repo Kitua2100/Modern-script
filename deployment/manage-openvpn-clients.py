@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from lib.openvpn_pki import issue_client, issued_clients, renew_client, revoke_client
+from lib.openvpn_pki import issue_client, issued_clients, renew_client, revoke_client, export_client_profile
 
 
 def main():
@@ -16,6 +16,14 @@ def main():
     for action in ("issue", "renew", "revoke"):
         command = actions.add_parser(action)
         command.add_argument("name")
+    export = actions.add_parser("export", help="Create a private self-contained client profile")
+    export.add_argument("name")
+    export.add_argument("--host", required=True)
+    export.add_argument("--port", type=int, required=True)
+    export.add_argument("--transport", choices=("tcp", "udp"), required=True)
+    export.add_argument("--server-name", required=True)
+    export.add_argument("--tls-crypt", type=Path, required=True)
+    export.add_argument("--output", type=Path, required=True)
     actions.add_parser("list")
     args = parser.parse_args()
     if os.geteuid() != 0:
@@ -27,6 +35,13 @@ def main():
         elif args.action == "renew":
             renew_client(args.pki_dir, args.name)
             print(f"Renewed {args.name}; distribute the newly issued client profile securely.")
+        elif args.action == "export":
+            profile = export_client_profile(
+                args.pki_dir, args.name, host=args.host, port=args.port,
+                transport=args.transport, server_name=args.server_name,
+                tls_crypt=args.tls_crypt, output=args.output,
+            )
+            print(f"Created private client profile: {profile}")
         elif args.action == "revoke":
             crl = revoke_client(args.pki_dir, args.name)
             print(f"Revoked {args.name}; updated CRL: {crl}")
