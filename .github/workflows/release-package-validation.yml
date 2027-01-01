@@ -52,7 +52,7 @@ jobs:
           for arch in amd64 arm64; do
             archive="$RUNNER_TEMP/modern-script-dist/modern-script-linux-$arch.tar.gz"
             listing="$(tar -tzf "$archive")"
-            for required in ./bin/modern-script ./bin/modern-script-api ./bin/modern-script-helper ./web/index.html ./lib/ ./deployment/ ./docs/ ./BUILD-INFO; do
+            for required in ./bin/modern-script ./bin/modern-script-api ./bin/modern-script-helper ./web/index.html ./lib/ ./deployment/ ./docs/ ./scripts/bootstrap.sh ./BUILD-INFO; do
               grep -Fqx "$required" <<<"$listing" || { echo "Archive $arch is missing $required" >&2; exit 1; }
             done
           done
