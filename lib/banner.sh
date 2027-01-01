@@ -53,6 +53,13 @@ install_ssh_banner() {
             printf '%s\n' 'OpenSSH configuration validation failed; previous files restored.' >&2
             return 1
         fi
+        local effective_banner
+        effective_banner="$("$sshd_bin" -T -f "$sshd_config" 2>/dev/null | awk '$1 == "banner" {print $2; exit}')"
+        if [[ "$effective_banner" != "/etc/kyt.txt" ]]; then
+            rollback_banner
+            printf '%s\n' 'The effective OpenSSH banner is overridden by another configuration; previous files restored.' >&2
+            return 1
+        fi
         if command -v systemctl >/dev/null 2>&1; then
             systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || {
                 rollback_banner
@@ -63,7 +70,7 @@ install_ssh_banner() {
                 systemctl restart dropbear || {
                     rollback_banner
                     systemctl restart dropbear 2>/dev/null || true
-                    printf '%s\\n' 'Could not restart Dropbear; previous files restored.' >&2
+                    printf '%s\n' 'Could not restart Dropbear; previous files restored.' >&2
                     return 1
                 }
             fi
