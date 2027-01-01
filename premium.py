@@ -69,6 +69,10 @@ def menu(db):
     from lib.readiness import show_readiness
     from lib.integration_report import integration_report
     from lib.vmess_accounts import ensure_credential, connection_link
+    from lib.protocol_runtime import (
+        provision_protocol_account, reconcile_protocol,
+        export_protocol_profile, remove_protocol_profile,
+    )
     while True:
         print("\nFRANCIS TECHNOLOGIES KENYA — Premium management preview")
         print("Developer WhatsApp: +254717640862")
@@ -80,7 +84,9 @@ def menu(db):
                 return
             if choice in ("1", "2"):
                 name = input("Username: ").strip()
-                protocol = input("Protocol (ssh/openvpn/vmess/vless/trojan/shadowsocks/wireguard): ").strip()
+                protocol = input("Protocol (ssh/wireguard/shadowsocks): ").strip().lower()
+                if protocol not in ("ssh", "wireguard", "shadowsocks"):
+                    raise ValueError("Only SSH, WireGuard and Shadowsocks are currently installable. OpenVPN and Xray adapters are not ready.")
                 if choice == "1":
                     expires_at = ask_expiry(int(time.time()))
                 else:
@@ -113,8 +119,26 @@ def menu(db):
                             with db:
                                 db.execute("DELETE FROM accounts WHERE username=?", (name,))
                         raise
-                else:
-                    print("Subscription metadata record created; protocol access is not provisioned by this action.")
+                elif protocol in ("wireguard", "shadowsocks"):
+                    try:
+                        provision_protocol_account(db, protocol, name)
+                        change_account(db, name, "activate")
+                        reconcile_protocol(protocol)
+                        profile = export_protocol_profile(protocol, name)
+                        print(protocol.capitalize(), "account provisioned and active.")
+                        print("Private client profile:", profile)
+                    except BaseException:
+                        with db:
+                            db.execute("UPDATE accounts SET enabled=0 WHERE username=?", (name,))
+                        try:
+                            reconcile_protocol(protocol, required=False)
+                        except Exception:
+                            pass
+                        try:
+                            remove_protocol_profile(protocol, name)
+                        except Exception:
+                            pass
+                        raise
             elif choice in ("3", "4", "5", "6"):
                 name = input("Username: ").strip()
                 action = {"3":"renew","4":"activate","5":"deactivate","6":"delete"}[choice]
@@ -129,6 +153,24 @@ def menu(db):
                 protocol_row = db.execute("SELECT protocol, enabled FROM accounts WHERE username=?", (name,)).fetchone()
                 if protocol_row is None:
                     raise ValueError("Account not found")
+                if protocol_row[0] in ("wireguard", "shadowsocks"):
+                    protocol = protocol_row[0]
+                    if action == "activate":
+                        provision_protocol_account(db, protocol, name)
+                    change_account(db, name, action, expiry)
+                    try:
+                        reconcile_protocol(protocol)
+                    finally:
+                        if action in ("deactivate", "delete"):
+                            remove_protocol_profile(protocol, name)
+                    if action == "activate":
+                        profile = export_protocol_profile(protocol, name)
+                        print(protocol.capitalize(), "account reactivated. Private client profile:", profile)
+                    else:
+                        print(protocol.capitalize(), "account", action + "d and service reconciliation requested.")
+                    continue
+                if protocol_row[0] != "ssh":
+                    raise ValueError("This protocol does not yet have an automated account lifecycle adapter.")
                 if protocol_row[0] == "ssh":
                     if action == "renew":
                         update_expiry(db, name, expiry)
@@ -159,6 +201,12 @@ def menu(db):
                 print(f"SSH accounts locked: {locked}; workers disconnected: {disconnected}")
                 if skipped:
                     print("SSH accounts requiring ownership review:", ", ".join(skipped))
+                for protocol in ("wireguard", "shadowsocks"):
+                    try:
+                        if reconcile_protocol(protocol, required=False):
+                            print(protocol.capitalize(), "accounts reconciled.")
+                    except RuntimeError as exc:
+                        print(protocol.capitalize(), "reconciliation failed:", exc)
             elif choice == "11":
                 print("Desired subscription states:", dashboard_counts(db, int(time.time())))
             elif choice == "12":
