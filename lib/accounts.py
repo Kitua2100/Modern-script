@@ -42,7 +42,7 @@ def list_accounts(db):
         SELECT username, protocol, kind, expires_at,
         CASE WHEN expires_at <= ? THEN 'expired'
              WHEN enabled = 0 THEN 'disabled'
-             WHEN protocol = 'ssh' THEN 'enabled'
+             WHEN protocol IN ('ssh','wireguard','shadowsocks','vmess','vless','trojan') THEN 'enabled (managed service)'
              ELSE 'enabled (metadata only)' END
         FROM accounts ORDER BY username
     """, (now,)).fetchall()
