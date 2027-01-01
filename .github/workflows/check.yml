@@ -34,9 +34,9 @@ jobs:
       - name: Check base installer syntax and plan
         run: |
           bash -n lib/install.sh
-          bash -n deployment/install-vmess.sh
+          bash -n deployment/install-vmess.sh\n          bash -n scripts/install.sh\n          bash tests/test_installer_plan.sh
           python3 -m py_compile deployment/sync-xray-ws.py deployment/manage-wireguard.py deployment/sync-wireguard.py deployment/manage-shadowsocks.py deployment/sync-shadowsocks.py
-          bash genz.sh --plan
+          bash genz.sh --plan\n          bash scripts/install.sh --plan
 
   os-compatibility:
     name: Preview on ${{ matrix.image }}
