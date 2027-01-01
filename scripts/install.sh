@@ -74,6 +74,7 @@ install_ssh() {
   local dropin=/etc/ssh/sshd_config.d/90-modern-script.conf
   local candidate
   candidate="$(mktemp /etc/ssh/sshd_config.d/.modern-script.XXXXXX)"
+  trap '[[ -z "$candidate" ]] || rm -f "$candidate"' EXIT
   local created_dropin=0
   cat > "$candidate" <<'EOF'
 # Managed by ModernScript. Only members of msvpn_clients receive this policy.
