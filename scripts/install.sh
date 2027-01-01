@@ -34,8 +34,12 @@ root_owned_release() {
     (( (8#$mode & 0022) == 0 )) || die "Release directory is group/world writable: $p"
     p="$(dirname "$p")"
   done
-  [[ -f "$ROOT/deployment/manage-ssh.py" && -f "$ROOT/lib/ssh_passwords.py" ]] || die "SSH management modules are missing from this release."
-  [[ ! -L "$ROOT/deployment/manage-ssh.py" && ! -L "$ROOT/lib/ssh_passwords.py" ]] || die "Symlinked management files are not accepted."
+  [[ -f "$ROOT/deployment/manage-ssh.py" && -f "$ROOT/lib/ssh_passwords.py" &&
+     -f "$ROOT/deployment/sync-wireguard.py" && -f "$ROOT/deployment/sync-shadowsocks.py" ]] ||
+    die "Required protocol modules are missing from this release."
+  local unsafe
+  unsafe="$(find "$ROOT" -xdev \( -type l -o ! -user root -o -perm /022 \) -print -quit)"
+  [[ -z "$unsafe" ]] || die "Release contains an untrusted or writable entry: $unsafe"
 }
 
 plan() {
@@ -43,11 +47,13 @@ plan() {
   say "ModernScript service installation plan"
   say "Platform: $PRETTY_NAME ($(uname -m))"
   say "Available protocol adapters: SSH, WireGuard, Shadowsocks"
-  say "APT packages: openssh-server, python3"
+  say "SSH packages: openssh-server, python3"
+  say "WireGuard packages: wireguard-tools, python3"
+  say "Shadowsocks packages: shadowsocks-libev, python3"
   say "Managed SSH group: msvpn_clients (created only if absent)"
   say "OpenSSH policy: additive Match Group drop-in; no global SSH policy changes"
   say "Account database: /root/.modern-script/accounts.db (schema initialized without replacing existing records)"
-  say "Expiry: install and enable ModernScript SSH reconciler timer"
+  say "Expiry: install and enable the selected protocol reconciler timer(s)"
   say "Firewall: unchanged; no ports opened"
   say "OpenVPN: blocked pending server PKI/listener and subscription enforcement."
   say "Xray: blocked pending verified binary, TLS/domain setup and service validation."
