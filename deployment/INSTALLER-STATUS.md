@@ -59,7 +59,7 @@ provisions credentials, activates/suspends/renews/deletes subscriptions through
 the shared DB, reconciles per-account services, and exports root-only connection
 profiles. Live TCP/UDP traffic, expiry/reboot and recovery acceptance remain pending.
 
-## Xray WebSocket (VMess/VLESS/Trojan)
+## Xray WebSocket and gRPC (VMess/VLESS/Trojan)
 
 Set MODERN_XRAY_VERSION to a pinned XTLS/Xray-core release tag,
 MODERN_XRAY_DOMAIN to a DNS name pointing to the VPS, and MODERN_XRAY_EMAIL
@@ -68,7 +68,7 @@ to an ACME contact address. Then invoke scripts/install.sh --install-xray.
 The adapter downloads the pinned official Xray-core release for AMD64 or
 ARM64, checks the archive against the release's published SHA2-256 digest,
 installs a dedicated service identity, obtains a Let's Encrypt certificate
-through Nginx webroot validation, installs the Nginx TLS reverse proxy,
+through Nginx webroot validation, installs the Nginx TLS/HTTP2 reverse proxy with WebSocket and gRPC routes,
 initializes the shared subscription database and enables the existing
 VMess/VLESS/Trojan reconciler. DNS must already point to the VPS and TCP
 80/443 must be reachable. Certbot renewal reloads Nginx. Existing Nginx sites
@@ -77,7 +77,8 @@ and Xray state are not overwritten.
 The code-level synchronizer selects enabled, unexpired credentials and
 restarts Xray after changes. The panel provisions VMess/VLESS/Trojan credentials,
 activates and suspends accounts, reconciles the shared service, and exports
-private client links. Real client connections, wrong-credential rejection,
+private profiles containing both WebSocket and gRPC TLS links. Both transports use
+separate loopback-only Xray inbounds; Nginx exposes only HTTPS on TCP 443. Real client connections, wrong-credential rejection,
 suspension, expiry and reboot acceptance remain pending.
 
 ## OpenVPN
