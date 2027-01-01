@@ -56,5 +56,26 @@ class XrayServiceLifecycleTests(unittest.TestCase):
         change_account(db, "alice", "delete")
         self.assertEqual(db.execute("SELECT COUNT(*) FROM xray_credentials").fetchone()[0], 0)
 
+    def test_each_active_protocol_has_websocket_and_grpc_inbounds(self):
+        for username, protocol in (("alice", "vmess"), ("bob", "vless"), ("carol", "trojan")):
+            self.add(username, protocol)
+        config = desired_ws_config(self.db, "vpn.example.com")
+        self.assertEqual(len(config["inbounds"]), 6)
+        by_tag = {item["tag"]: item for item in config["inbounds"]}
+        for protocol, ws_port, grpc_port, service in (
+            ("vmess", 10089, 11089, "grpc-vmess"),
+            ("vless", 10087, 11087, "grpc-vless"),
+            ("trojan", 10088, 11088, "grpc-trojan"),
+        ):
+            ws = by_tag[f"modern-{protocol}-ws"]
+            grpc = by_tag[f"modern-{protocol}-grpc"]
+            self.assertEqual(ws["port"], ws_port)
+            self.assertEqual(ws["streamSettings"]["network"], "ws")
+            self.assertEqual(grpc["port"], grpc_port)
+            self.assertEqual(grpc["streamSettings"]["network"], "grpc")
+            self.assertEqual(grpc["streamSettings"]["grpcSettings"]["serviceName"], service)
+            self.assertEqual(len(ws["settings"]["clients"]), 1)
+            self.assertEqual(ws["settings"]["clients"], grpc["settings"]["clients"])
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,19 @@
 # Managed Shadowsocks account lifecycle
 
+On a fresh supported VPS, install the per-account server template and
+reconciler with:
+
+```bash
+sudo MODERN_SS_LISTEN_ADDRESS=10.0.0.15 MODERN_SS_ENDPOINT_HOST=ss.example.com \
+  bash /opt/modern-script/scripts/install.sh --install-shadowsocks
+```
+
+The subscription panel provisions the credential, activates/suspends/renews/
+deletes the subscription, reconciles the per-account service, and exports the
+connection profile under `/root/.modern-script/shadowsocks-profiles/`.
+Profiles are root-only and must be transferred securely. Live TCP/UDP and
+reboot acceptance are still required before production use.
+
 Modern-script runs one shadowsocks-libev server instance per active
 subscription. Each account receives a unique random password and a unique
 port in the 20000–29999 range. The password is stored in the root-owned

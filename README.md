@@ -23,9 +23,10 @@ Cloning requires GitHub read access while the repository is private. Once it
 is public, the same clone command works without GitHub sign-in.
 
 The compatibility check inspects the host. The menu opens the server dashboard
-and subscription panel. For the optional base package installer, review
-`bash genz.sh --plan`, then run `sudo bash genz.sh --install-base` and type
-`INSTALL`. Follow a protocol guide below to configure and start its service.
+and subscription panel. The optional `genz.sh --install-base` helper installs
+only base Python/certificate dependencies; it does not install VPN services.
+The new adapter-based service installer is still in draft and must be used only
+on an isolated staging VPS. See the [installer status and adapter commands](deployment/INSTALLER-STATUS.md).
 
 ## Compatibility
 
@@ -79,8 +80,14 @@ Choose **Premium user management** in the menu. Enter validity in days or a
 last valid UTC date for premium accounts. Trials use minutes. SSH accounts are created as restricted Linux users with a password and expiry;
 no public key is required. Run the panel with `sudo -H` so it can provision
 managed SSH users and share the root-owned database with the expiry timer.
-Other protocol records remain metadata-only until their respective live
-integrations are configured. See the [SSH guide](deployment/SSH.md) for setup.
+The current installer adapters support SSH, WireGuard and Shadowsocks.
+The subscription panel connects WireGuard and Shadowsocks account creation,
+activation, suspension, renewal, deletion and expiry to their service
+reconcilers, and exports client profiles into root-only directories. These
+integrations still require isolated live traffic, expiry and reboot acceptance.
+OpenVPN and Xray are not yet installable through the panel; new accounts for
+those protocols are blocked until their server and lifecycle adapters are ready.
+See the [installer status](deployment/INSTALLER-STATUS.md) and [SSH guide](deployment/SSH.md).
 The panel runs with `sudo -H` and stores records in the administrator-owned `~/.modern-script/accounts.db` (normally `/root/.modern-script/accounts.db`). Existing non-root databases require a reviewed migration; they are not copied automatically.
 Use the [standalone VMess guide](deployment/VMESS.md) for VMess credential management.
 The shared WebSocket bundle uses its own credential files. Account-sharing
@@ -136,3 +143,14 @@ The repository also contains a new Go management API and React dashboard for aut
 - [Example same-origin HTTPS Nginx site](deployment/nginx-modern-script.conf)
 
 The dashboard requires TOTP MFA enrollment before management functions become available. The API binds to 127.0.0.1:8788 by default. Do not expose it directly to the Internet or use this pre-release control plane on production VPS hosts.
+
+## Signed one-command installer
+
+The signed-release workflow is configured to publish AMD64 and ARM64 release archives plus a Sigstore-signed bootstrap when a protected version tag is released. Install cosign first, then verify the bootstrap signature before executing it:
+
+```bash
+tmp="$(mktemp -d)" && curl -fsSL https://github.com/Kitua2100/Modern-script/releases/latest/download/bootstrap.sh -o "$tmp/bootstrap.sh" && curl -fsSL https://github.com/Kitua2100/Modern-script/releases/latest/download/bootstrap.sh.sigstore.json -o "$tmp/bootstrap.sh.sigstore.json" && cosign verify-blob --bundle "$tmp/bootstrap.sh.sigstore.json" --certificate-identity-regexp '^https://github.com/Kitua2100/Modern-script/.github/workflows/release.yml@refs/tags/v.*$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$tmp/bootstrap.sh" && sudo bash "$tmp/bootstrap.sh" && rm -rf "$tmp"
+```
+
+The bootstrap verifies the signed checksum manifest and selected release archive before extracting it. By default it installs SSH. Set MODERN_PROTOCOLS to a comma-separated list of ssh, wireguard, shadowsocks, xray and openvpn to select additional adapters; pass the required MODERN_* settings through sudo with sudo --preserve-env or sudo env. See [signed release instructions](docs/SIGNED-RELEASES.md) and [installer acceptance status](deployment/INSTALLER-STATUS.md). A signed installer is not a substitute for fresh-VPS client, lifecycle, reboot and restore acceptance.
+

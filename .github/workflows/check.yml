@@ -35,8 +35,14 @@ jobs:
         run: |
           bash -n lib/install.sh
           bash -n deployment/install-vmess.sh
+          bash -n scripts/install.sh
+          bash -n scripts/bootstrap.sh
+          bash -n deployment/install-xray.sh
+          bash -n deployment/install-openvpn.sh
+          bash tests/test_installer_plan.sh
           python3 -m py_compile deployment/sync-xray-ws.py deployment/manage-wireguard.py deployment/sync-wireguard.py deployment/manage-shadowsocks.py deployment/sync-shadowsocks.py
           bash genz.sh --plan
+          bash scripts/install.sh --plan
 
   os-compatibility:
     name: Preview on ${{ matrix.image }}
