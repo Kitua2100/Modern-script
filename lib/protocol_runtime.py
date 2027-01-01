@@ -1,4 +1,6 @@
 """Connect subscription changes to installed protocol services."""
+import base64
+import json
 import os
 from pathlib import Path
 import sqlite3
@@ -117,7 +119,7 @@ def _export_xray_profile(protocol, username, output):
         if sep and key.strip() == "XRAY_DOMAIN":
             values[key.strip()] = value.strip()
     domain = values.get("XRAY_DOMAIN", "")
-    if not domain or any(ch in domain for ch in (" ", "\t", "\r", "\n", ";", "$", chr(96))):
+    if not domain or any(ch in domain for ch in (" ", "\\t", "\\r", "\\n", ";", "$", chr(96))):
         raise ValueError("Xray domain is not configured safely.")
 
     from lib.database_path import database_path, validate_database_file
@@ -131,8 +133,17 @@ def _export_xray_profile(protocol, username, output):
         if row is None or row[1] != 1 or row[0] <= int(time.time()):
             raise ValueError("Active, unexpired Xray subscription required.")
         if protocol == "vmess":
-            from lib.vmess_accounts import connection_link
-            link = connection_link(db, username, domain)
+            from lib.vmess_accounts import connection_link, active_clients
+            ws_link = connection_link(db, username, domain)
+            clients = dict(active_clients(db))
+            grpc_data = {"v": "2", "ps": username + " gRPC", "add": domain,
+                         "port": "443", "id": clients[username], "aid": "0",
+                         "scy": "auto", "net": "grpc", "type": "gun",
+                         "host": domain, "path": "grpc-vmess", "tls": "tls",
+                         "sni": domain}
+            grpc_link = "vmess://" + base64.b64encode(
+                json.dumps(grpc_data, separators=(",", ":")).encode()
+            ).decode()
         else:
             row = db.execute(
                 "SELECT credential FROM xray_credentials WHERE username=? AND protocol=?",
@@ -142,16 +153,17 @@ def _export_xray_profile(protocol, username, output):
                 raise ValueError("Xray credential has not been provisioned.")
             credential = row[0]
             if protocol == "vless":
-                link = (
-                    f"vless://{credential}@{domain}:443?encryption=none&security=tls"
-                    f"&type=ws&host={domain}&path=%2Fvless&sni={domain}#{quote(username)}"
-                )
+                ws_link = (f"vless://{credential}@{domain}:443?encryption=none&security=tls"
+                           f"&type=ws&host={domain}&path=%2Fvless&sni={domain}#{quote(username + ' WS')}")
+                grpc_link = (f"vless://{credential}@{domain}:443?encryption=none&security=tls"
+                             f"&type=grpc&serviceName=grpc-vless&sni={domain}#{quote(username + ' gRPC')}")
             else:
-                link = (
-                    f"trojan://{quote(credential, safe='')}@{domain}:443?security=tls"
-                    f"&type=ws&host={domain}&path=%2Ftrojan-ws&sni={domain}#{quote(username)}"
-                )
-    _write_private_profile(output, link)
+                encoded = quote(credential, safe="")
+                ws_link = (f"trojan://{encoded}@{domain}:443?security=tls&type=ws"
+                           f"&host={domain}&path=%2Ftrojan-ws&sni={domain}#{quote(username + ' WS')}")
+                grpc_link = (f"trojan://{encoded}@{domain}:443?security=tls"
+                             f"&type=grpc&serviceName=grpc-trojan&sni={domain}#{quote(username + ' gRPC')}")
+    _write_private_profile(output, ws_link + "\\n" + grpc_link)
 
 
 def export_protocol_profile(protocol, username):
