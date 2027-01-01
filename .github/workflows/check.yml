@@ -17,7 +17,8 @@ jobs:
       - name: Validate panel syntax
         run: bash -n menu.sh
       - name: Check panel exit
-        run: printf '0\n' | bash menu.sh >/dev/null
+        run: printf '0
+' | bash menu.sh >/dev/null
       - name: Test subscription database
         run: python3 -m unittest discover -s tests
       - name: Check premium panel startup and exit
@@ -30,13 +31,17 @@ jobs:
             echo "Refused checkout unexpectedly ran as root" >&2
             exit 1
           fi
-          printf '0\n' | sudo -H python3 /root/modern-script/premium.py
+          printf '0
+' | sudo -H python3 /root/modern-script/premium.py
       - name: Check base installer syntax and plan
         run: |
           bash -n lib/install.sh
-          bash -n deployment/install-vmess.sh\n          bash -n scripts/install.sh\n          bash tests/test_installer_plan.sh
+          bash -n deployment/install-vmess.sh
+          bash -n scripts/install.sh
+          bash tests/test_installer_plan.sh
           python3 -m py_compile deployment/sync-xray-ws.py deployment/manage-wireguard.py deployment/sync-wireguard.py deployment/manage-shadowsocks.py deployment/sync-shadowsocks.py
-          bash genz.sh --plan\n          bash scripts/install.sh --plan
+          bash genz.sh --plan
+          bash scripts/install.sh --plan
 
   os-compatibility:
     name: Preview on ${{ matrix.image }}
@@ -59,7 +64,8 @@ jobs:
               source lib/platform.sh
               detect_platform
               bash genz.sh --plan
-              printf "%s\\n" "#!/bin/sh" "exit 0" > /usr/local/bin/xray
+              printf "%s\
+" "#!/bin/sh" "exit 0" > /usr/local/bin/xray
               chmod 0755 /usr/local/bin/xray
               groupadd --system modern-vmess
               useradd --system --gid modern-vmess --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin modern-vmess
