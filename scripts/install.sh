@@ -5,7 +5,7 @@ umask 077
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 MODE="${1:---plan}"
-case "$MODE" in --plan|--install-ssh|--install-wireguard|--install-shadowsocks) ;; *) echo "Usage: $0 [--plan|--install-ssh|--install-wireguard|--install-shadowsocks]" >&2; exit 2;; esac
+case "$MODE" in --plan|--install-ssh|--install-wireguard|--install-shadowsocks|--install-xray|--install-openvpn) ;; *) echo "Usage: $0 [--plan|--install-ssh|--install-wireguard|--install-shadowsocks|--install-xray|--install-openvpn]" >&2; exit 2;; esac
 
 say() { printf '%s
 ' "$*"; }
@@ -35,7 +35,8 @@ root_owned_release() {
     p="$(dirname "$p")"
   done
   [[ -f "$ROOT/deployment/manage-ssh.py" && -f "$ROOT/lib/ssh_passwords.py" &&
-     -f "$ROOT/deployment/sync-wireguard.py" && -f "$ROOT/deployment/sync-shadowsocks.py" ]] ||
+     -f "$ROOT/deployment/sync-wireguard.py" && -f "$ROOT/deployment/sync-shadowsocks.py" &&
+     -f "$ROOT/deployment/install-xray.sh" && -f "$ROOT/deployment/install-openvpn.sh" ]] ||
     die "Required protocol modules are missing from this release."
   local unsafe
   unsafe="$(find "$ROOT" -xdev \( -type l -o ! -user root -o -perm /022 \) -print -quit)"
@@ -46,7 +47,7 @@ plan() {
   detect_os
   say "ModernScript service installation plan"
   say "Platform: $PRETTY_NAME ($(uname -m))"
-  say "Available protocol adapters: SSH, WireGuard, Shadowsocks"
+  say "Available service adapters: SSH, WireGuard, Shadowsocks, Xray WebSocket, OpenVPN"
   say "SSH packages: openssh-server, python3"
   say "WireGuard packages: wireguard-tools, python3"
   say "Shadowsocks packages: shadowsocks-libev, python3"
@@ -55,8 +56,8 @@ plan() {
   say "Account database: /root/.modern-script/accounts.db (schema initialized without replacing existing records)"
   say "Expiry: install and enable the selected protocol reconciler timer(s)"
   say "Firewall: unchanged; no ports opened"
-  say "OpenVPN: blocked pending server PKI/listener and subscription enforcement."
-  say "Xray: blocked pending verified binary, TLS/domain setup and service validation."
+  say "Xray: pinned official release, SHA2-256 verification, Nginx TLS/ACME, service and account reconciler."
+  say "OpenVPN: Easy-RSA PKI, server listener, TLS-crypt and certificate administration; panel lifecycle integration remains a release gate."
   say "Production safety: existing SSH configuration is not overwritten; the additive drop-in is tested before reload."
 }
 
@@ -440,4 +441,6 @@ case "$MODE" in
   --install-ssh) install_ssh ;;
   --install-wireguard) install_wireguard ;;
   --install-shadowsocks) install_shadowsocks ;;
+  --install-xray) [[ $EUID -eq 0 ]] || die "Run with sudo."; root_owned_release; exec bash "$ROOT/deployment/install-xray.sh" --install ;;
+  --install-openvpn) [[ $EUID -eq 0 ]] || die "Run with sudo."; root_owned_release; exec bash "$ROOT/deployment/install-openvpn.sh" --install ;;
 esac
