@@ -75,9 +75,10 @@ VMess/VLESS/Trojan reconciler. DNS must already point to the VPS and TCP
 and Xray state are not overwritten.
 
 The code-level synchronizer selects enabled, unexpired credentials and
-restarts Xray after changes. The interactive panel still needs complete Xray
-account/profile lifecycle wiring and live acceptance. A successful service
-install alone does not prove client access, suspension or expiry enforcement.
+restarts Xray after changes. The panel provisions VMess/VLESS/Trojan credentials,
+activates and suspends accounts, reconciles the shared service, and exports
+private client links. Real client connections, wrong-credential rejection,
+suspension, expiry and reboot acceptance remain pending.
 
 ## OpenVPN
 
