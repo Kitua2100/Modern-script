@@ -44,8 +44,10 @@ cosign verify-blob \
   "$TMP/checksums.txt" || die "Release checksum signature identity verification failed."
 (
   cd "$TMP"
-  grep -Fqx "$(awk -v name="$ARCHIVE" '$2 == name {print $1}' checksums.txt)  $ARCHIVE" checksums.txt || die "Selected archive is absent from the signed checksum manifest."
-  sha256sum --check --strict checksums.txt
+  EXPECTED="$(awk -v name="$ARCHIVE" '$2 == name {print $1}' checksums.txt)"
+  [[ "$EXPECTED" =~ ^[a-fA-F0-9]{64}$ ]] || die "Selected archive is absent from the signed checksum manifest."
+  printf '%s  %s\\n' "$EXPECTED" "$ARCHIVE" > selected-checksum.txt
+  sha256sum --check --strict selected-checksum.txt
 ) || die "Release archive checksum verification failed."
 
 python3 - "$TMP/$ARCHIVE" <<'PY'
