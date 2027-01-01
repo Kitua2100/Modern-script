@@ -252,6 +252,18 @@ except ValueError:
 dns = ipaddress.ip_address(os.environ["MODERN_WG_DNS"])
 if dns.is_unspecified or dns.is_multicast or dns.is_link_local:
     raise SystemExit("MODERN_WG_DNS must be a unicast IP address.")
+import subprocess
+routes = subprocess.run(["ip", "-4", "route", "show"], check=True, capture_output=True, text=True).stdout
+for line in routes.splitlines():
+    first = line.split()[0]
+    if first == "default":
+        continue
+    try:
+        existing = ipaddress.ip_network(first, strict=False)
+    except ValueError:
+        continue
+    if iface.network.overlaps(existing):
+        raise SystemExit(f"MODERN_WG_ADDRESS overlaps an existing route: {existing}")
 PY
 
   local base=/etc/wireguard/modern-wg.base.conf config=/etc/wireguard/modern-wg.conf endpoint_file=/etc/wireguard/modern-wg.endpoint
@@ -297,6 +309,10 @@ import ipaddress, os, re
 address = ipaddress.ip_address(os.environ["MODERN_SS_LISTEN_ADDRESS"])
 if address.is_unspecified or address.is_multicast or address.is_link_local:
     raise SystemExit("MODERN_SS_LISTEN_ADDRESS must be a specific unicast interface address.")
+import subprocess
+assigned = subprocess.run(["ip", "-o", "address", "show"], check=True, capture_output=True, text=True).stdout
+if not any(line.split()[3].split("/")[0] == str(address) for line in assigned.splitlines() if len(line.split()) > 3):
+    raise SystemExit("MODERN_SS_LISTEN_ADDRESS is not assigned to a local interface.")
 host = os.environ["MODERN_SS_ENDPOINT_HOST"]
 try:
     ipaddress.ip_address(host)
