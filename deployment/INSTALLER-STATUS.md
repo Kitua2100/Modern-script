@@ -5,7 +5,7 @@ must install and configure a real daemon, validate its configuration, connect
 the management lifecycle, and enable expiry reconciliation. Installing files
 or creating subscription metadata alone does not count as protocol installation.
 
-## Current adapter: SSH
+## Current adapters: SSH, Wireguard and Shadowsocks
 
 Run from a verified release extracted to `/opt/modern-script`:
 
