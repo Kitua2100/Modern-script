@@ -146,11 +146,11 @@ The dashboard requires TOTP MFA enrollment before management functions become av
 
 ## Signed one-command installer
 
-ModernScript publishes signed AMD64 and ARM64 release archives plus a Sigstore-signed bootstrap. Install cosign first, then verify the bootstrap signature before executing it:
+The signed-release workflow is configured to publish AMD64 and ARM64 release archives plus a Sigstore-signed bootstrap when a protected version tag is released. Install cosign first, then verify the bootstrap signature before executing it:
 
 ```bash
 tmp="$(mktemp -d)" && curl -fsSL https://github.com/Kitua2100/Modern-script/releases/latest/download/bootstrap.sh -o "$tmp/bootstrap.sh" && curl -fsSL https://github.com/Kitua2100/Modern-script/releases/latest/download/bootstrap.sh.sigstore.json -o "$tmp/bootstrap.sh.sigstore.json" && cosign verify-blob --bundle "$tmp/bootstrap.sh.sigstore.json" --certificate-identity-regexp '^https://github.com/Kitua2100/Modern-script/.github/workflows/release.yml@refs/tags/v.*$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$tmp/bootstrap.sh" && sudo bash "$tmp/bootstrap.sh" && rm -rf "$tmp"
 ```
 
-The bootstrap verifies the signed checksum manifest and selected release archive before extracting it. By default it installs SSH. Set MODERN_PROTOCOLS to a comma-separated list of ssh, wireguard, shadowsocks, xray and openvpn to select additional adapters. See [signed release instructions](docs/SIGNED-RELEASES.md) and [installer acceptance status](deployment/INSTALLER-STATUS.md). A signed installer is not a substitute for fresh-VPS client, lifecycle, reboot and restore acceptance.
+The bootstrap verifies the signed checksum manifest and selected release archive before extracting it. By default it installs SSH. Set MODERN_PROTOCOLS to a comma-separated list of ssh, wireguard, shadowsocks, xray and openvpn to select additional adapters; pass the required MODERN_* settings through sudo with sudo --preserve-env or sudo env. See [signed release instructions](docs/SIGNED-RELEASES.md) and [installer acceptance status](deployment/INSTALLER-STATUS.md). A signed installer is not a substitute for fresh-VPS client, lifecycle, reboot and restore acceptance.
 
