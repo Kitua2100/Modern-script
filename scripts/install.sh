@@ -75,16 +75,7 @@ install_ssh() {
   local dropin=/etc/ssh/sshd_config.d/90-modern-script.conf
   local candidate
   candidate="$(mktemp /etc/ssh/sshd_config.d/.modern-script.XXXXXX)"
-  local backup=""
-  cleanup() {
-    rm -f "$candidate"
-    if [[ -n "$backup" && -f "$backup" ]]; then
-      install -o root -g root -m 0644 "$backup" "$dropin"
-      rm -f "$backup"
-      sshd -t || true
-    fi
-  }
-  trap cleanup ERR
+  local created_dropin=0
   cat > "$candidate" <<'EOF'
 # Managed by ModernScript. Only members of msvpn_clients receive this policy.
 Match Group msvpn_clients
@@ -111,27 +102,36 @@ EOF
       die "$dropin already exists with different content; refusing to overwrite administrator configuration."
     fi
   else
-    backup="$(mktemp)"
-    rm -f "$backup"
     mv "$candidate" "$dropin"
-    candidate="$dropin"
-    # An absent file has no backup; cleanup only removes the new file on failure.
-    backup=""
+    candidate=""
+    created_dropin=1
   fi
 
   if ! sshd -t; then
-    [[ "$dropin" != "$candidate" ]] || rm -f "$dropin"
+    (( created_dropin == 0 )) || rm -f "$dropin"
     die "OpenSSH rejected the ModernScript drop-in; it has been removed."
   fi
+  local probe_created=0
+  if ! getent passwd msvpn_installer_probe >/dev/null; then
+    useradd --system --no-create-home --home-dir /nonexistent --gid msvpn_clients --shell /usr/sbin/nologin --password '!' msvpn_installer_probe
+    probe_created=1
+  else
+    die "Reserved SSH policy probe account already exists; refusing to inspect an ambiguous identity."
+  fi
   local effective
-  effective="$(sshd -T -C user=msvpn_installer_probe,host=localhost,addr=127.0.0.1)"
+  if ! effective="$(sshd -T -C user=msvpn_installer_probe,host=localhost,addr=127.0.0.1)"; then
+    (( probe_created == 0 )) || userdel msvpn_installer_probe
+    (( created_dropin == 0 )) || rm -f "$dropin"
+    die "Could not evaluate effective SSH policy for the managed group."
+  fi
+  (( probe_created == 0 )) || userdel msvpn_installer_probe
   grep -qx 'authenticationmethods password' <<<"$effective" || die "Managed SSH authentication policy did not validate."
   grep -qx 'passwordauthentication yes' <<<"$effective" || die "Managed SSH password authentication did not validate."
   grep -qx 'permittty no' <<<"$effective" || die "Managed SSH TTY restriction did not validate."
   grep -qx 'allowtcpforwarding local' <<<"$effective" || die "Managed SSH forwarding policy did not validate."
 
   install -d -o root -g root -m 0700 /root/.modern-script
-  python3 - <<'PY'
+  (cd "$ROOT" && python3 - <<'PY'
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -144,6 +144,7 @@ with closing(sqlite3.connect(path)) as db:
 validate_database_file(path)
 Path(path).chmod(0o600)
 PY
+  )
 
   install -o root -g root -m 0644 "$ROOT/deployment/modern-ssh-reconcile.service" /etc/systemd/system/modern-ssh-reconcile.service
   install -o root -g root -m 0644 "$ROOT/deployment/modern-ssh-reconcile.timer" /etc/systemd/system/modern-ssh-reconcile.timer
