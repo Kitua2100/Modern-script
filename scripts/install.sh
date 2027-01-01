@@ -7,8 +7,10 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 MODE="${1:---plan}"
 case "$MODE" in --plan|--install-ssh|--install-wireguard|--install-shadowsocks) ;; *) echo "Usage: $0 [--plan|--install-ssh|--install-wireguard|--install-shadowsocks]" >&2; exit 2;; esac
 
-say() { printf '%s\n' "$*"; }
-die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+say() { printf '%s
+' "$*"; }
+die() { printf 'ERROR: %s
+' "$*" >&2; exit 1; }
 
 detect_os() {
   [[ -r /etc/os-release ]] || die "Cannot identify this Linux distribution."
@@ -47,7 +49,8 @@ plan() {
   say "Account database: /root/.modern-script/accounts.db (schema initialized without replacing existing records)"
   say "Expiry: install and enable ModernScript SSH reconciler timer"
   say "Firewall: unchanged; no ports opened"
-  say "OpenVPN: blocked pending server PKI/listener and subscription enforcement."\n  say "Xray: blocked pending verified binary, TLS/domain setup and service validation."
+  say "OpenVPN: blocked pending server PKI/listener and subscription enforcement."
+  say "Xray: blocked pending verified binary, TLS/domain setup and service validation."
   say "Production safety: existing SSH configuration is not overwritten; the additive drop-in is tested before reload."
 }
 
@@ -287,9 +290,15 @@ PY
     local private
     private="$(wg genkey)"
     install -o root -g root -m 0600 /dev/null "$base"
-    printf '[Interface]\nAddress = %s\nPrivateKey = %s\nListenPort = %s\n' "$address" "$private" "$port" > "$base"
+    printf '[Interface]
+Address = %s
+PrivateKey = %s
+ListenPort = %s
+' "$address" "$private" "$port" > "$base"
     install -o root -g root -m 0600 /dev/null "$endpoint_file"
-    printf 'ENDPOINT=%s\nDNS=%s\n' "$endpoint" "$dns" > "$endpoint_file"
+    printf 'ENDPOINT=%s
+DNS=%s
+' "$endpoint" "$dns" > "$endpoint_file"
     install -o root -g root -m 0600 "$base" "$config"
   else
     for path in "$base" "$config" "$endpoint_file"; do
@@ -346,7 +355,9 @@ PY
   local settings=/etc/modern-shadowsocks/server.env
   if [[ ! -e "$settings" ]]; then
     install -o root -g root -m 0600 /dev/null "$settings"
-    printf 'LISTEN_ADDRESS=%s\nENDPOINT_HOST=%s\n' "$listen" "$endpoint" > "$settings"
+    printf 'LISTEN_ADDRESS=%s
+ENDPOINT_HOST=%s
+' "$listen" "$endpoint" > "$settings"
   else
     [[ -f "$settings" && ! -L "$settings" && "$(stat -c '%u:%a' "$settings")" == "0:600" ]] || die "Existing Shadowsocks server.env is unsafe."
     python3 - "$settings" "$listen" "$endpoint" <<'PY'
