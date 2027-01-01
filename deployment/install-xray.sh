@@ -96,6 +96,13 @@ EOF
 
   cat > "$site" <<EOF
 server {
+    listen 80;
+    listen [::]:80;
+    server_name $domain;
+    location ^~ /.well-known/acme-challenge/ { root $webroot; default_type "text/plain"; }
+    location / { return 404; }
+}
+server {
     listen 443 ssl;
     listen [::]:443 ssl;
     server_name $domain;
@@ -109,6 +116,15 @@ server {
 }
 EOF
   nginx -t
+  nginx -t
+  install -d -o root -g root -m 0755 /etc/letsencrypt/renewal-hooks/deploy
+  cat > /etc/letsencrypt/renewal-hooks/deploy/modern-script-nginx-reload <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+/usr/sbin/nginx -t
+/bin/systemctl reload nginx
+HOOK
+  chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/modern-script-nginx-reload
   install -o root -g root -m 0644 "$ROOT/deployment/modern-xray-ws.service" /etc/systemd/system/modern-xray-ws.service
   install -o root -g root -m 0644 "$ROOT/deployment/modern-xray-ws-sync.service" /etc/systemd/system/modern-xray-ws-sync.service
   install -o root -g root -m 0644 "$ROOT/deployment/modern-xray-ws-sync.timer" /etc/systemd/system/modern-xray-ws-sync.timer
