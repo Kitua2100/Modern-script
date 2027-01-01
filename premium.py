@@ -205,9 +205,21 @@ def menu(db):
             elif choice == "9":
                 show([row for row in list_accounts(db) if row[-1] == "expired"])
             elif choice == "10":
+                now = int(time.time())
+                expired = db.execute(
+                    "SELECT username, protocol FROM accounts WHERE enabled=1 AND expires_at<=?",
+                    (now,),
+                ).fetchall()
                 print("Expired records disabled:", expire_accounts(db))
                 locked, skipped, disconnected = reconcile_accounts(db)
                 print(f"SSH accounts locked: {locked}; workers disconnected: {disconnected}")
+                for expired_name, expired_protocol in expired:
+                    if expired_protocol in ("wireguard", "shadowsocks", "vmess", "vless", "trojan"):
+                        try:
+                            reconcile_protocol(expired_protocol, required=False)
+                            remove_protocol_profile(expired_protocol, expired_name)
+                        except Exception as exc:
+                            print(f"WARNING: {expired_protocol} expiry enforcement for {expired_name} needs attention: {exc}")
                 if skipped:
                     print("SSH accounts requiring ownership review:", ", ".join(skipped))
                 for protocol in ("wireguard", "shadowsocks"):
