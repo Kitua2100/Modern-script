@@ -5,7 +5,7 @@ umask 077
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 MODE="${1:---plan}"
-case "$MODE" in --plan|--install-ssh) ;; *) echo "Usage: $0 [--plan|--install-ssh]" >&2; exit 2;; esac
+case "$MODE" in --plan|--install-ssh|--install-wireguard|--install-shadowsocks) ;; *) echo "Usage: $0 [--plan|--install-ssh|--install-wireguard|--install-shadowsocks]" >&2; exit 2;; esac
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -40,15 +40,55 @@ plan() {
   detect_os
   say "ModernScript service installation plan"
   say "Platform: $PRETTY_NAME ($(uname -m))"
-  say "Protocol adapter: SSH password accounts"
+  say "Available protocol adapters: SSH, WireGuard, Shadowsocks"
   say "APT packages: openssh-server, python3"
   say "Managed SSH group: msvpn_clients (created only if absent)"
   say "OpenSSH policy: additive Match Group drop-in; no global SSH policy changes"
   say "Account database: /root/.modern-script/accounts.db (schema initialized without replacing existing records)"
   say "Expiry: install and enable ModernScript SSH reconciler timer"
   say "Firewall: unchanged; no ports opened"
-  say "Other protocols: not installed by this adapter; OpenVPN lifecycle, Xray/WireGuard/Shadowsocks server bootstrap are separate adapters."
+  say "OpenVPN: blocked pending server PKI/listener and subscription enforcement."\n  say "Xray: blocked pending verified binary, TLS/domain setup and service validation."
   say "Production safety: existing SSH configuration is not overwritten; the additive drop-in is tested before reload."
+}
+
+
+initialize_subscription_db() {
+  initialize_subscription_db
+}
+
+ensure_service_identity() {
+  local account="$1" group="$2"
+  getent group "$group" >/dev/null || groupadd --system "$group"
+  if ! getent passwd "$account" >/dev/null; then
+    useradd --system --gid "$group" --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$account"
+  fi
+  local actual_group shell home
+  actual_group="$(id -gn "$account")"
+  IFS=: read -r _ _ _ _ _ home shell < <(getent passwd "$account")
+  [[ "$actual_group" == "$group" && "$home" == "/nonexistent" && "$shell" == "/usr/sbin/nologin" ]] ||
+    die "Existing service identity $account does not match the required locked system identity."
+}
+
+ensure_directory() {
+  local path="$1" owner="$2" group="$3" mode="$4"
+  if [[ -e "$path" || -L "$path" ]]; then
+    [[ -d "$path" && ! -L "$path" ]] || die "Unsafe non-directory path: $path"
+    local actual
+    actual="$(stat -c '%U:%G:%a' "$path")"
+    [[ "$actual" == "$owner:$group:$mode" ]] || die "Existing directory has unexpected ownership/mode: $path ($actual)"
+  else
+    install -d -o "$owner" -g "$group" -m "$mode" "$path"
+  fi
+}
+
+install_unit() {
+  local source="$1" name="$2" target="/etc/systemd/system/$2"
+  if [[ -e "$target" || -L "$target" ]]; then
+    [[ -f "$target" && ! -L "$target" ]] || die "Unsafe existing systemd unit: $target"
+    cmp -s "$source" "$target" || die "Existing systemd unit differs; refusing to overwrite: $target"
+  else
+    install -o root -g root -m 0644 "$source" "$target"
+  fi
 }
 
 install_ssh() {
@@ -173,11 +213,131 @@ PY
   say "Validate a new managed login in a separate session before closing your current administrator session."
 }
 
+
+install_wireguard() {
+  [[ $EUID -eq 0 ]] || die "Run with sudo."
+  root_owned_release
+  detect_os
+  [[ -d /run/systemd/system ]] || die "A running systemd host is required."
+  say "Installing WireGuard tools..."
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --no-remove -y wireguard-tools python3
+  command -v wg >/dev/null || die "wireguard-tools did not provide wg."
+  command -v wg-quick >/dev/null || die "wireguard-tools did not provide wg-quick."
+  ensure_directory /etc/wireguard root root 755
+  ensure_directory /etc/modern-wireguard root root 0700
+  ensure_directory /etc/modern-wireguard/clients root root 0700
+
+  local address="${MODERN_WG_ADDRESS:-10.83.0.1/24}"
+  local port="${MODERN_WG_PORT:-51820}"
+  local endpoint="${MODERN_WG_ENDPOINT:-}"
+  local dns="${MODERN_WG_DNS:-1.1.1.1}"
+  [[ -n "$endpoint" ]] || die "Set MODERN_WG_ENDPOINT to the public DNS name or IP address clients will use."
+  export MODERN_WG_ADDRESS="$address" MODERN_WG_PORT="$port" MODERN_WG_ENDPOINT="$endpoint" MODERN_WG_DNS="$dns"
+  python3 - <<'PY'
+import ipaddress, os, re
+from ipaddress import IPv4Interface
+iface = IPv4Interface(os.environ["MODERN_WG_ADDRESS"])
+if not iface.network.is_private or iface.network.prefixlen > 28:
+    raise SystemExit("MODERN_WG_ADDRESS must use a private IPv4 subnet with prefix 16 through 28.")
+port = int(os.environ["MODERN_WG_PORT"])
+if not 1024 <= port <= 65535:
+    raise SystemExit("MODERN_WG_PORT must be between 1024 and 65535.")
+endpoint = os.environ["MODERN_WG_ENDPOINT"]
+try:
+    ipaddress.ip_address(endpoint)
+except ValueError:
+    if not re.fullmatch(r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}", endpoint):
+        raise SystemExit("MODERN_WG_ENDPOINT must be a DNS hostname or IP address.")
+dns = ipaddress.ip_address(os.environ["MODERN_WG_DNS"])
+if dns.is_unspecified or dns.is_multicast or dns.is_link_local:
+    raise SystemExit("MODERN_WG_DNS must be a unicast IP address.")
+PY
+
+  local base=/etc/wireguard/modern-wg.base.conf config=/etc/wireguard/modern-wg.conf endpoint_file=/etc/wireguard/modern-wg.endpoint
+  if [[ ! -e "$base" && ! -e "$config" && ! -e "$endpoint_file" ]]; then
+    local private
+    private="$(wg genkey)"
+    install -o root -g root -m 0600 /dev/null "$base"
+    printf '[Interface]\nAddress = %s\nPrivateKey = %s\nListenPort = %s\n' "$address" "$private" "$port" > "$base"
+    install -o root -g root -m 0600 /dev/null "$endpoint_file"
+    printf 'ENDPOINT=%s\nDNS=%s\n' "$endpoint" "$dns" > "$endpoint_file"
+    install -o root -g root -m 0600 "$base" "$config"
+  else
+    for path in "$base" "$config" "$endpoint_file"; do
+      [[ -f "$path" && ! -L "$path" ]] || die "Partial or unsafe existing WireGuard setup; review $path before retrying."
+      [[ "$(stat -c '%u:%a' "$path")" == "0:600" ]] || die "WireGuard file must be root-owned mode 0600: $path"
+    done
+  fi
+  wg-quick strip modern-wg >/dev/null || die "WireGuard server configuration failed validation."
+  initialize_subscription_db
+  install_unit "$ROOT/deployment/modern-wireguard-sync.service" modern-wireguard-sync.service
+  install_unit "$ROOT/deployment/modern-wireguard-sync.timer" modern-wireguard-sync.timer
+  systemd-analyze verify /etc/systemd/system/modern-wireguard-sync.service /etc/systemd/system/modern-wireguard-sync.timer
+  systemctl daemon-reload
+  systemctl enable wg-quick@modern-wg.service
+  systemctl start modern-wireguard-sync.service
+  systemctl enable --now modern-wireguard-sync.timer
+  systemctl is-active --quiet wg-quick@modern-wg.service || die "WireGuard interface did not become active."
+  say "WireGuard server interface and account reconciler are installed."
+  say "Endpoint: $endpoint:$port; address: $address. Firewall and NAT remain unchanged."
+  say "Create a WireGuard subscription, issue it with deployment/manage-wireguard.py, then verify a real client handshake."
+}
+
+install_shadowsocks() {
+  [[ $EUID -eq 0 ]] || die "Run with sudo."
+  root_owned_release
+  detect_os
+  [[ -d /run/systemd/system ]] || die "A running systemd host is required."
+  local listen="${MODERN_SS_LISTEN_ADDRESS:-}" endpoint="${MODERN_SS_ENDPOINT_HOST:-}"
+  [[ -n "$listen" && -n "$endpoint" ]] || die "Set MODERN_SS_LISTEN_ADDRESS to a local unicast interface IP and MODERN_SS_ENDPOINT_HOST to the client-facing hostname/IP."
+  export MODERN_SS_LISTEN_ADDRESS="$listen" MODERN_SS_ENDPOINT_HOST="$endpoint"
+  python3 - <<'PY'
+import ipaddress, os, re
+address = ipaddress.ip_address(os.environ["MODERN_SS_LISTEN_ADDRESS"])
+if address.is_unspecified or address.is_multicast or address.is_link_local:
+    raise SystemExit("MODERN_SS_LISTEN_ADDRESS must be a specific unicast interface address.")
+host = os.environ["MODERN_SS_ENDPOINT_HOST"]
+try:
+    ipaddress.ip_address(host)
+except ValueError:
+    if not re.fullmatch(r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}", host):
+        raise SystemExit("MODERN_SS_ENDPOINT_HOST must be a DNS hostname or IP address.")
+PY
+  say "Installing Shadowsocks-libev..."
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --no-remove -y shadowsocks-libev python3
+  command -v ss-server >/dev/null || die "shadowsocks-libev did not provide ss-server."
+  ensure_service_identity modern-shadowsocks modern-shadowsocks
+  ensure_directory /etc/modern-shadowsocks root modern-shadowsocks 0750
+  ensure_directory /etc/modern-shadowsocks/clients root modern-shadowsocks 0750
+  local settings=/etc/modern-shadowsocks/server.env
+  if [[ ! -e "$settings" ]]; then
+    install -o root -g root -m 0600 /dev/null "$settings"
+    printf 'LISTEN_ADDRESS=%s\nENDPOINT_HOST=%s\n' "$listen" "$endpoint" > "$settings"
+  else
+    [[ -f "$settings" && ! -L "$settings" && "$(stat -c '%u:%a' "$settings")" == "0:600" ]] || die "Existing Shadowsocks server.env is unsafe."
+  fi
+  initialize_subscription_db
+  install_unit "$ROOT/deployment/modern-shadowsocks@.service" modern-shadowsocks@.service
+  install_unit "$ROOT/deployment/modern-shadowsocks-sync.service" modern-shadowsocks-sync.service
+  install_unit "$ROOT/deployment/modern-shadowsocks-sync.timer" modern-shadowsocks-sync.timer
+  systemd-analyze verify /etc/systemd/system/modern-shadowsocks@.service /etc/systemd/system/modern-shadowsocks-sync.service /etc/systemd/system/modern-shadowsocks-sync.timer
+  systemctl daemon-reload
+  systemctl start modern-shadowsocks-sync.service
+  systemctl enable --now modern-shadowsocks-sync.timer
+  systemctl is-active --quiet modern-shadowsocks-sync.timer || die "Shadowsocks reconciler timer did not become active."
+  say "Shadowsocks account service template and reconciler are installed."
+  say "Listener: $listen; client endpoint: $endpoint. No listener starts until an active account exists."
+  say "Create a Shadowsocks subscription, issue its credential with deployment/manage-shadowsocks.py, then verify TCP and UDP traffic."
+}
+
 detect_os
 . /etc/os-release
 PRETTY_NAME="${PRETTY_NAME:-$ID $VERSION_ID}"
-if [[ "$MODE" == "--plan" ]]; then
-  plan
-else
-  install_ssh
-fi
+case "$MODE" in
+  --plan) plan ;;
+  --install-ssh) install_ssh ;;
+  --install-wireguard) install_wireguard ;;
+  --install-shadowsocks) install_shadowsocks ;;
+esac
