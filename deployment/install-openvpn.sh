@@ -39,6 +39,30 @@ install_openvpn(){
   local network="${MODERN_OVPN_NETWORK:-10.82.0.0/24}" port="${MODERN_OVPN_PORT:-1194}" transport="${MODERN_OVPN_TRANSPORT:-udp}" host="$MODERN_OVPN_HOST"
   apt-get update
   DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --no-remove -y openvpn easy-rsa python3
+  export MODERN_OVPN_HOST="$host" MODERN_OVPN_NETWORK="$network" MODERN_OVPN_PORT="$port"
+  python3 - <<'PY'
+import ipaddress, os, re, subprocess
+host = os.environ["MODERN_OVPN_HOST"]
+try:
+    ipaddress.ip_address(host)
+except ValueError:
+    if not re.fullmatch(r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}", host):
+        raise SystemExit("MODERN_OVPN_HOST must be a valid DNS name or IP address.")
+network = ipaddress.IPv4Network(os.environ["MODERN_OVPN_NETWORK"], strict=True)
+if not network.is_private or not 16 <= network.prefixlen <= 28:
+    raise SystemExit("MODERN_OVPN_NETWORK must be a private IPv4 subnet with prefix 16 through 28.")
+routes = subprocess.run(["ip", "-4", "route", "show"], check=True, capture_output=True, text=True).stdout
+for line in routes.splitlines():
+    first = line.split()[0]
+    if first == "default":
+        continue
+    try:
+        route = ipaddress.ip_network(first, strict=False)
+    except ValueError:
+        continue
+    if network.overlaps(route):
+        raise SystemExit(f"OpenVPN network overlaps an existing route: {route}")
+PY
   command -v openvpn >/dev/null || die "OpenVPN package did not install openvpn."
   [[ -x /usr/share/easy-rsa/easyrsa ]] || die "Easy-RSA executable is missing."
   local version
