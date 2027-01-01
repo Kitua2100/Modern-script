@@ -1,23 +1,30 @@
-"""Connect subscription changes to installed protocol services.
-
-This module never shells out through a command interpreter. It calls the
-existing narrowly scoped protocol managers and systemd reconciliation units.
-"""
+"""Connect subscription changes to installed protocol services."""
 import os
 from pathlib import Path
+import sqlite3
+import stat
 import subprocess
 import sys
+import time
+from urllib.parse import quote
 
 from lib.shadowsocks_accounts import ensure_shadowsocks_credential
 
 ROOT = Path(__file__).resolve().parents[1]
+XRAY_PROTOCOLS = ("vmess", "vless", "trojan")
 SYNC_UNITS = {
     "wireguard": "modern-wireguard-sync.service",
     "shadowsocks": "modern-shadowsocks-sync.service",
+    "vmess": "modern-xray-ws-sync.service",
+    "vless": "modern-xray-ws-sync.service",
+    "trojan": "modern-xray-ws-sync.service",
 }
 PROFILE_DIRS = {
     "wireguard": (Path("/root/.modern-script/wireguard-profiles"), ".conf"),
     "shadowsocks": (Path("/root/.modern-script/shadowsocks-profiles"), ".txt"),
+    "vmess": (Path("/root/.modern-script/xray-profiles"), ".txt"),
+    "vless": (Path("/root/.modern-script/xray-profiles"), ".txt"),
+    "trojan": (Path("/root/.modern-script/xray-profiles"), ".txt"),
 }
 
 
@@ -52,9 +59,13 @@ def require_protocol_ready(protocol):
     if not _unit_loaded(unit):
         raise RuntimeError(f"{protocol} server adapter is not installed.")
     if protocol == "wireguard":
-        result = _run(["/usr/bin/systemctl", "is-active", "--quiet", "wg-quick@modern-wg.service"])
-        return True
-    result = _run(["/usr/bin/systemctl", "is-active", "--quiet", "modern-shadowsocks-sync.timer"])
+        _run(["/usr/bin/systemctl", "is-active", "--quiet", "wg-quick@modern-wg.service"])
+    elif protocol == "shadowsocks":
+        _run(["/usr/bin/systemctl", "is-active", "--quiet", "modern-shadowsocks-sync.timer"])
+    else:
+        if not Path("/usr/local/bin/xray").is_file():
+            raise RuntimeError("Xray-core executable is not installed.")
+        _run(["/usr/bin/systemctl", "is-active", "--quiet", "modern-xray-ws-sync.timer"])
     return True
 
 
@@ -62,12 +73,15 @@ def provision_protocol_account(db, protocol, username):
     """Create account-specific credentials using the existing protocol manager."""
     require_protocol_ready(protocol)
     if protocol == "wireguard":
-        _run([
-            sys.executable, ROOT / "deployment" / "manage-wireguard.py",
-            "issue", username,
-        ])
+        _run([sys.executable, ROOT / "deployment" / "manage-wireguard.py", "issue", username])
     elif protocol == "shadowsocks":
         ensure_shadowsocks_credential(db, username)
+    elif protocol == "vmess":
+        from lib.vmess_accounts import ensure_credential
+        ensure_credential(db, username)
+    elif protocol in ("vless", "trojan"):
+        from lib.xray_accounts import ensure_xray_credential
+        ensure_xray_credential(db, username)
     else:
         raise ValueError("Unsupported automated protocol.")
 
@@ -82,6 +96,62 @@ def reconcile_protocol(protocol, *, required=True):
         return False
     _run(["/usr/bin/systemctl", "start", unit])
     return True
+
+
+def _write_private_profile(output, value):
+    fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        stream.write(value.rstrip() + "\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def _export_xray_profile(protocol, username, output):
+    domain_file = Path("/etc/modern-xray-ws/domain.env")
+    info = domain_file.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or stat.S_IMODE(info.st_mode) != 0o600:
+        raise PermissionError("Xray domain file must be root-owned mode 0600.")
+    values = {}
+    for line in domain_file.read_text(encoding="utf-8").splitlines():
+        key, sep, value = line.partition("=")
+        if sep and key.strip() == "XRAY_DOMAIN":
+            values[key.strip()] = value.strip()
+    domain = values.get("XRAY_DOMAIN", "")
+    if not domain or any(ch in domain for ch in (" ", "\t", "\r", "\n", ";", "$", chr(96))):
+        raise ValueError("Xray domain is not configured safely.")
+
+    from lib.database_path import database_path, validate_database_file
+    database = database_path()
+    validate_database_file(database)
+    with sqlite3.connect(database) as db:
+        row = db.execute(
+            "SELECT expires_at, enabled FROM accounts WHERE username=? AND protocol=?",
+            (username, protocol),
+        ).fetchone()
+        if row is None or row[1] != 1 or row[0] <= int(time.time()):
+            raise ValueError("Active, unexpired Xray subscription required.")
+        if protocol == "vmess":
+            from lib.vmess_accounts import connection_link
+            link = connection_link(db, username, domain)
+        else:
+            row = db.execute(
+                "SELECT credential FROM xray_credentials WHERE username=? AND protocol=?",
+                (username, protocol),
+            ).fetchone()
+            if row is None:
+                raise ValueError("Xray credential has not been provisioned.")
+            credential = row[0]
+            if protocol == "vless":
+                link = (
+                    f"vless://{credential}@{domain}:443?encryption=none&security=tls"
+                    f"&type=ws&host={domain}&path=%2Fvless&sni={domain}#{quote(username)}"
+                )
+            else:
+                link = (
+                    f"trojan://{quote(credential, safe='')}@{domain}:443?security=tls"
+                    f"&type=ws&host={domain}&path=%2Ftrojan-ws&sni={domain}#{quote(username)}"
+                )
+    _write_private_profile(output, link)
 
 
 def export_protocol_profile(protocol, username):
@@ -105,13 +175,12 @@ def export_protocol_profile(protocol, username):
         if output.is_file() and file_info.st_uid == 0 and not (file_info.st_mode & 0o077):
             return output
         raise PermissionError("Refusing unsafe existing protocol profile.")
-    manager = "manage-wireguard.py" if protocol == "wireguard" else "manage-shadowsocks.py"
-    args = [sys.executable, ROOT / "deployment" / manager, "export", username]
-    if protocol == "wireguard":
-        args.extend(["--output", output])
+    if protocol in XRAY_PROTOCOLS:
+        _export_xray_profile(protocol, username, output)
     else:
-        args.extend(["--output", output])
-    _run(args)
+        manager = "manage-wireguard.py" if protocol == "wireguard" else "manage-shadowsocks.py"
+        args = [sys.executable, ROOT / "deployment" / manager, "export", username, "--output", output]
+        _run(args)
     file_info = output.lstat()
     if not output.is_file() or output.is_symlink() or file_info.st_uid != 0 or file_info.st_mode & 0o077:
         raise PermissionError("Exported protocol profile is not root-only.")
