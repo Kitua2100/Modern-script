@@ -97,6 +97,19 @@ ensure_service_identity() {
     die "Existing service identity $account does not match the required locked system identity."
 }
 
+ensure_secure_root_directory() {
+  local path="$1"
+  if [[ -e "$path" || -L "$path" ]]; then
+    [[ -d "$path" && ! -L "$path" ]] || die "Unsafe system directory: $path"
+    local owner mode
+    owner="$(stat -c '%u' "$path")"
+    mode="$(stat -c '%a' "$path")"
+    [[ "$owner" == "0" ]] && (( (8#$mode & 0022) == 0 )) || die "System directory must be root-owned and not group/world writable: $path"
+  else
+    install -d -o root -g root -m 0755 "$path"
+  fi
+}
+
 ensure_directory() {
   local path="$1" owner="$2" group="$3" mode="$4"
   if [[ -e "$path" || -L "$path" ]]; then
@@ -253,7 +266,7 @@ install_wireguard() {
   DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --no-remove -y wireguard-tools python3
   command -v wg >/dev/null || die "wireguard-tools did not provide wg."
   command -v wg-quick >/dev/null || die "wireguard-tools did not provide wg-quick."
-  ensure_directory /etc/wireguard root root 755
+  ensure_secure_root_directory /etc/wireguard
   ensure_directory /etc/modern-wireguard root root 0700
   ensure_directory /etc/modern-wireguard/clients root root 0700
 
@@ -297,6 +310,12 @@ PY
 
   local base=/etc/wireguard/modern-wg.base.conf config=/etc/wireguard/modern-wg.conf endpoint_file=/etc/wireguard/modern-wg.endpoint
   if [[ ! -e "$base" && ! -e "$config" && ! -e "$endpoint_file" ]]; then
+    if wg show interfaces | grep -qx modern-wg; then
+      die "An untracked modern-wg interface is already active; refusing to adopt it."
+    fi
+    if command -v ss >/dev/null && [[ -n "$(ss -H -lun "sport = :$port")" ]]; then
+      die "UDP port $port is already in use."
+    fi
     local private
     private="$(wg genkey)"
     install -o root -g root -m 0600 /dev/null "$base"
@@ -315,6 +334,20 @@ DNS=%s
       [[ -f "$path" && ! -L "$path" ]] || die "Partial or unsafe existing WireGuard setup; review $path before retrying."
       [[ "$(stat -c '%u:%a' "$path")" == "0:600" ]] || die "WireGuard file must be root-owned mode 0600: $path"
     done
+    (cd "$ROOT" && python3 - "$address" "$port" "$endpoint" "$dns" <<'PY'
+import ipaddress, sys
+from deployment.manage_wireguard import read_settings
+_, interface, _, actual_port, actual_endpoint, actual_dns = read_settings()
+endpoint = sys.argv[3]
+try:
+    ip = ipaddress.ip_address(endpoint)
+    expected_endpoint = f"[{ip}]" if ip.version == 6 else str(ip)
+except ValueError:
+    expected_endpoint = endpoint
+if str(interface) != sys.argv[1] or actual_port != int(sys.argv[2]) or actual_endpoint != expected_endpoint or actual_dns != sys.argv[4]:
+    raise SystemExit("Existing WireGuard settings differ from requested installer values.")
+PY
+    ) || die "Existing WireGuard configuration does not match the requested settings."
   fi
   wg-quick strip modern-wg >/dev/null || die "WireGuard server configuration failed validation."
   initialize_subscription_db
