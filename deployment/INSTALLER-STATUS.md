@@ -1,46 +1,67 @@
 # Real service installer
 
-The release installer is an adapter-based, fail-closed deployment process. It
-must install and configure a real daemon, validate its configuration, connect
-the management lifecycle, and enable expiry reconciliation. Installing files
-or creating subscription metadata alone does not count as protocol installation.
+ModernScript's installer must configure real daemons, validate their configs,
+connect their account reconcilers, and verify the services. Downloading files
+or creating subscription metadata is not protocol installation.
 
-## Current adapters: SSH, Wireguard and Shadowsocks
+Run all installation work on an isolated VPS first. The release must be
+signature-verified and extracted root-owned at `/opt/modern-script`.
 
-Run from a verified release extracted to `/opt/modern-script`:
+## SSH
 
 ```bash
 sudo bash /opt/modern-script/scripts/install.sh --plan
 sudo bash /opt/modern-script/scripts/install.sh --install-ssh
 ```
 
-The SSH adapter installs OpenSSH and Python prerequisites, creates the dedicated
-`msvpn_clients` group, adds a narrowly scoped OpenSSH `Match Group` drop-in,
-checks the effective policy with `sshd -t` and `sshd -T`, initializes the
-existing root-owned subscription database without replacing existing records,
-installs the SSH expiry reconciler, and reloads (not restarts) an already active
-SSH daemon. It does not change global SSH policy, open firewall ports, add
-group members, or replace a conflicting administrator drop-in. Keep the current
-administrator session open and test a managed login separately.
+Installs OpenSSH/Python, creates the dedicated `msvpn_clients` group, adds a
+scoped password-only `Match Group` policy, checks the effective configuration
+with `sshd -t` and `sshd -T`, initializes the existing root subscription DB
+without replacing records, installs the SSH expiry reconciler, and reloads an
+already-running daemon. It does not change global SSH authentication policy,
+add group members, or open firewall ports. Keep the current administrator
+session open and test a managed login separately.
 
-The adapter refuses to run unless the release is root-owned under
-`/opt/modern-script`, the host is a supported Ubuntu/Debian release, systemd
-is active, and the standard OpenSSH drop-in include is present.
+## WireGuard
 
-## Remaining adapters (not yet installable)
+```bash
+sudo MODERN_WG_ENDPOINT=vpn.example.com \
+  bash /opt/modern-script/scripts/install.sh --install-wireguard
+```
 
-- **Xray (VMess/VLESS/Trojan):** must verify and install an upstream Xray binary,
-  obtain/validate TLS material where required, create service identity and
-  config, install units/timers, run `xray run -test`, and verify live listeners.
-- **WireGuard:** must install wireguard-tools, generate server keys, validate
-  non-overlapping address/endpoint settings, create a protected interface
-  configuration, install the unit and reconciler, and verify a handshake.
-- **Shadowsocks:** must install shadowsocks-libev, provision its dedicated
-  identity/config directories and endpoint settings, install units/timer, and
-  verify TCP and UDP traffic.
-- **OpenVPN:** server PKI/listener installation and subscription enforcement
-  must be integrated before it is offered as a completed adapter.
+Optional settings: `MODERN_WG_ADDRESS` (default `10.83.0.1/24`),
+`MODERN_WG_PORT` (default `51820`), and `MODERN_WG_DNS` (default
+`1.1.1.1`). The installer installs `wireguard-tools`, validates the private
+subnet and route overlap, generates a server key, creates root-only base and
+active configs, validates with `wg-quick strip`, initializes the shared
+subscription DB, installs the peer reconciler, and starts/enables the interface
+and timer. It does not configure NAT or firewall ingress. Real client
+handshake, account lifecycle and reboot acceptance remain pending.
 
-Until each adapter has those steps and isolated-VM acceptance, the installer
-must refuse to claim that protocol is installed. The existing protocol
-management commands remain available for controlled manual staging only.
+## Shadowsocks
+
+Set the listener to an IP actually assigned to the VPS and the endpoint to the
+address clients will use:
+
+```bash
+sudo MODERN_SS_LISTEN_ADDRESS=10.0.0.15 \
+  MODERN_SS_ENDPOINT_HOST=ss.example.com \
+  bash /opt/modern-script/scripts/install.sh --install-shadowsocks
+```
+
+The installer installs `shadowsocks-libev`, creates a locked service identity
+and protected config directories, initializes the shared DB, installs the
+per-account service template and reconciliation timer, and validates settings.
+No account listener starts until a subscription is active. Live TCP/UDP
+traffic, account lifecycle and reboot acceptance remain pending.
+
+## Not yet installable
+
+- **Xray (VMess/VLESS/Trojan):** requires a verified upstream binary install,
+  domain/TLS setup, service identity, Nginx integration, validated config and
+  live listener acceptance.
+- **OpenVPN:** requires server PKI/listener installation and subscription
+  lifecycle enforcement before it can be offered as a completed adapter.
+
+The installer must not report either as installed. No adapter opens provider
+firewall ports or configures internet forwarding/NAT automatically.
