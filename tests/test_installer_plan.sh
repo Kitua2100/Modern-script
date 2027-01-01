@@ -2,6 +2,7 @@
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 bash -n "$ROOT/scripts/install.sh"
+bash -n "$ROOT/scripts/bootstrap.sh"
 bash -n "$ROOT/deployment/install-xray.sh"
 bash -n "$ROOT/deployment/install-openvpn.sh"
 output="$(bash "$ROOT/scripts/install.sh" --plan)"
