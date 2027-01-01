@@ -74,6 +74,22 @@ install_xray(){
   install -o root -g root -m 0600 /dev/null /etc/modern-xray-ws/domain.env
   printf 'XRAY_DOMAIN=%s\n' "$domain" > /etc/modern-xray-ws/domain.env
 
+  install -d -o root -g root -m 0700 /root/.modern-script
+  (cd "$ROOT" && python3 - <<'PY'
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+from lib.database import initialize_all
+from lib.database_path import prepare_database, validate_database_file
+path = prepare_database()
+with closing(sqlite3.connect(path)) as db:
+    initialize_all(db)
+    db.commit()
+validate_database_file(path)
+Path(path).chmod(0o600)
+PY
+  )
+
   local webroot=/var/www/modern-script-acme
   install -d -o root -g root -m 0755 "$webroot/.well-known/acme-challenge"
   cat > "$site" <<EOF
