@@ -1,4 +1,20 @@
-# WireGuard service preview
+# WireGuard service deployment
+
+On a fresh supported VPS, the installer can provision the server interface and
+reconciler before account creation:
+
+```bash
+sudo MODERN_WG_ENDPOINT=vpn.example.com bash /opt/modern-script/scripts/install.sh --install-wireguard
+```
+
+The subscription panel then creates a WireGuard peer, applies activation,
+suspension, renewal, deletion and expiry through the shared database/reconciler,
+and exports the client profile under
+`/root/.modern-script/wireguard-profiles/`. Profiles are root-only; transfer
+them to customers using a secure channel. Live handshake and reboot acceptance
+are still required before production use.
+
+## Manual renderer and peer acceptance reference
 
 Use a dedicated Ubuntu or Debian test host with `wireguard-tools` installed.
 On each device, generate its own key pair with `umask 077`, `wg genkey`
