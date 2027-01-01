@@ -72,16 +72,10 @@ user nobody
 group nogroup
 persist-key
 persist-tun
-explicit-exit-notify 1
-status /run/openvpn-server/modern-script.status
 EOF
   chown root:root "$candidate"
   chmod 0600 "$candidate"
-  openvpn --config "$candidate" --test-crypto >/dev/null 2>&1 || {
-    # --test-crypto is not a general configuration parser; fall back to the
-    # systemd unit's ExecStart validation on supported package versions.
-    :
-  }
+  if [[ "$transport" == udp ]]; then printf "explicit-exit-notify 1\\n" >> "$candidate"; fi
   systemctl daemon-reload
   systemd-analyze verify openvpn-server@modern-script.service
   systemctl enable --now openvpn-server@modern-script.service
