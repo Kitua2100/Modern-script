@@ -75,7 +75,7 @@ persist-tun
 EOF
   chown root:root "$candidate"
   chmod 0600 "$candidate"
-  if [[ "$transport" == udp ]]; then printf "explicit-exit-notify 1\\n" >> "$candidate"; fi
+  if [[ "$transport" == udp ]]; then printf '%s\n' "explicit-exit-notify 1" >> "$candidate"; fi
   systemctl daemon-reload
   systemd-analyze verify openvpn-server@modern-script.service
   systemctl enable --now openvpn-server@modern-script.service
