@@ -88,13 +88,23 @@ def export_protocol_profile(protocol, username):
     if protocol not in PROFILE_DIRS:
         raise ValueError("No automated profile exporter is available.")
     directory, suffix = PROFILE_DIRS[protocol]
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    base = Path("/root/.modern-script")
+    base.mkdir(mode=0o700, parents=True, exist_ok=True)
+    base_info = base.lstat()
+    if not base.is_dir() or base.is_symlink() or base_info.st_uid != 0 or base_info.st_mode & 0o077:
+        raise PermissionError("Profile base directory must be root-owned mode 0700.")
+    directory.mkdir(mode=0o700, exist_ok=True)
     info = directory.lstat()
     if not directory.is_dir() or directory.is_symlink() or info.st_uid != 0 or info.st_mode & 0o077:
         raise PermissionError("Protocol profile directory must be root-owned mode 0700.")
     output = directory / (username + suffix)
-    if output.exists() or output.is_symlink():
-        raise FileExistsError("A profile already exists; refusing to overwrite it.")
+    if output.is_symlink():
+        raise PermissionError("Refusing symlinked protocol profile.")
+    if output.exists():
+        file_info = output.lstat()
+        if output.is_file() and file_info.st_uid == 0 and not (file_info.st_mode & 0o077):
+            return output
+        raise PermissionError("Refusing unsafe existing protocol profile.")
     manager = "manage-wireguard.py" if protocol == "wireguard" else "manage-shadowsocks.py"
     args = [sys.executable, ROOT / "deployment" / manager, "export", username]
     if protocol == "wireguard":
@@ -112,6 +122,17 @@ def remove_protocol_profile(protocol, username):
     if protocol not in PROFILE_DIRS:
         return
     directory, suffix = PROFILE_DIRS[protocol]
+    base = Path("/root/.modern-script")
+    if base.is_symlink() or not base.is_dir():
+        raise PermissionError("Refusing unsafe protocol profile base directory.")
+    base_info = base.lstat()
+    if base_info.st_uid != 0 or base_info.st_mode & 0o077:
+        raise PermissionError("Unsafe protocol profile base directory.")
+    if directory.is_symlink() or not directory.is_dir():
+        return
+    directory_info = directory.lstat()
+    if directory_info.st_uid != 0 or directory_info.st_mode & 0o077:
+        raise PermissionError("Unsafe protocol profile directory.")
     output = directory / (username + suffix)
     if output.is_symlink():
         raise PermissionError("Refusing symlinked protocol profile.")
