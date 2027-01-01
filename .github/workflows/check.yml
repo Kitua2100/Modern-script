@@ -62,8 +62,7 @@ jobs:
               source lib/platform.sh
               detect_platform
               bash genz.sh --plan
-              printf "%s\
-" "#!/bin/sh" "exit 0" > /usr/local/bin/xray
+              printf "%s\\n" "#!/bin/sh" "exit 0" > /usr/local/bin/xray
               chmod 0755 /usr/local/bin/xray
               groupadd --system modern-vmess
               useradd --system --gid modern-vmess --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin modern-vmess
