@@ -45,30 +45,7 @@ jobs:
         working-directory: web
         run: npm run test:e2e
       - name: Build complete Linux runtime packages
-        run: |
-          set -euo pipefail
-          mkdir -p dist/staging
-          for arch in amd64 arm64; do
-            package="dist/staging/package-$arch"
-            mkdir -p "$package/bin" "$package/web" "$package/docs" "$package/scripts"
-            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags="-s -w -buildid=" -o "$package/bin/modern-script" ./cmd/modern-script
-            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags="-s -w -buildid=" -o "$package/bin/modern-script-api" ./cmd/modern-script-api
-            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags="-s -w -buildid=" -o "$package/bin/modern-script-helper" ./cmd/modern-script-helper
-            cp -R web/dist/. "$package/web/"
-            cp -R lib deployment "$package/"
-            cp genz.sh menu.sh premium.py README.md LICENSE "$package/"
-            cp -R docs/. "$package/docs/"
-            cp scripts/backup-encrypted.sh scripts/restore-encrypted.sh "$package/scripts/"
-            chmod 0755 "$package/bin/"*
-            {
-              printf 'ModernScript release: %s\n' "$GITHUB_REF_NAME"
-              printf 'Source commit: %s\n' "$GITHUB_SHA"
-              printf 'Target: linux/%s\n' "$arch"
-              printf 'Built at: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            } > "$package/BUILD-INFO"
-            tar -C "$package" -czf "dist/modern-script-linux-$arch.tar.gz" .
-          done
-          (cd dist && sha256sum modern-script-linux-*.tar.gz > checksums.txt)
+        run: bash scripts/build-release-packages.sh dist
       - name: Install cosign
         uses: sigstore/cosign-installer@v3.10.0
       - name: Sign release checksums with GitHub OIDC
