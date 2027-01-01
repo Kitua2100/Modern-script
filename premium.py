@@ -76,16 +76,16 @@ def menu(db):
         print("\nFRANCIS TECHNOLOGIES KENYA — Premium management preview")
         print("Developer WhatsApp: +254717640862")
         print("SSH accounts use Linux usernames and passwords; SSH lifecycle actions affect the host.")
-        print("1 Create premium\n2 Create trial\n3 Renew\n4 Activate\n5 Suspend\n6 Delete\n7 List\n8 Search\n9 Expired\n10 Process expiry\n11 Subscription statistics\n12 Inspect SSH identity\n13 Dependency readiness\n14 Integration report\n15 VMess links (not yet installed)\n16 Change SSH password\n0 Return")
+        print("1 Create premium\n2 Create trial\n3 Renew\n4 Activate\n5 Suspend\n6 Delete\n7 List\n8 Search\n9 Expired\n10 Process expiry\n11 Subscription statistics\n12 Inspect SSH identity\n13 Dependency readiness\n14 Integration report\n15 Xray client links\n16 Change SSH password\n0 Return")
         try:
             choice = input("Select: ").strip()
             if choice == "0":
                 return
             if choice in ("1", "2"):
                 name = input("Username: ").strip()
-                protocol = input("Protocol (ssh/wireguard/shadowsocks): ").strip().lower()
-                if protocol not in ("ssh", "wireguard", "shadowsocks"):
-                    raise ValueError("Only SSH, WireGuard and Shadowsocks are currently installable. OpenVPN and Xray adapters are not ready.")
+                protocol = input("Protocol (ssh/wireguard/shadowsocks/vmess/vless/trojan): ").strip().lower()
+                if protocol not in ("ssh", "wireguard", "shadowsocks", "vmess", "vless", "trojan"):
+                    raise ValueError("SSH, WireGuard, Shadowsocks and Xray WebSocket protocols are available when their services are installed. OpenVPN panel lifecycle is not ready.")
                 if choice == "1":
                     expires_at = ask_expiry(int(time.time()))
                 else:
@@ -118,7 +118,7 @@ def menu(db):
                             with db:
                                 db.execute("DELETE FROM accounts WHERE username=?", (name,))
                         raise
-                elif protocol in ("wireguard", "shadowsocks"):
+                elif protocol in ("wireguard", "shadowsocks", "vmess", "vless", "trojan"):
                     try:
                         provision_protocol_account(db, protocol, name)
                         change_account(db, name, "activate")
@@ -152,7 +152,7 @@ def menu(db):
                 protocol_row = db.execute("SELECT protocol, enabled FROM accounts WHERE username=?", (name,)).fetchone()
                 if protocol_row is None:
                     raise ValueError("Account not found")
-                if protocol_row[0] in ("wireguard", "shadowsocks"):
+                if protocol_row[0] in ("wireguard", "shadowsocks", "vmess", "vless", "trojan"):
                     protocol = protocol_row[0]
                     if action == "activate":
                         try:
