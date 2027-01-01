@@ -46,7 +46,7 @@ cosign verify-blob \
   cd "$TMP"
   EXPECTED="$(awk -v name="$ARCHIVE" '$2 == name {print $1}' checksums.txt)"
   [[ "$EXPECTED" =~ ^[a-fA-F0-9]{64}$ ]] || die "Selected archive is absent from the signed checksum manifest."
-  printf '%s  %s\\n' "$EXPECTED" "$ARCHIVE" > selected-checksum.txt
+  printf '%s  %s\n' "$EXPECTED" "$ARCHIVE" > selected-checksum.txt
   sha256sum --check --strict selected-checksum.txt
 ) || die "Release archive checksum verification failed."
 
