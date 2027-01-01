@@ -59,13 +59,58 @@ provisions credentials, activates/suspends/renews/deletes subscriptions through
 the shared DB, reconciles per-account services, and exports root-only connection
 profiles. Live TCP/UDP traffic, expiry/reboot and recovery acceptance remain pending.
 
-## Not yet installable
+## Xray WebSocket (VMess/VLESS/Trojan)
 
-- **Xray (VMess/VLESS/Trojan):** requires a verified upstream binary install,
-  domain/TLS setup, service identity, Nginx integration, validated config and
-  live listener acceptance.
-- **OpenVPN:** requires server PKI/listener installation and subscription
-  lifecycle enforcement before it can be offered as a completed adapter.
+Set MODERN_XRAY_VERSION to a pinned XTLS/Xray-core release tag,
+MODERN_XRAY_DOMAIN to a DNS name pointing to the VPS, and MODERN_XRAY_EMAIL
+to an ACME contact address. Then invoke scripts/install.sh --install-xray.
 
-The installer must not report either as installed. No adapter opens provider
-firewall ports or configures internet forwarding/NAT automatically.
+The adapter downloads the pinned official Xray-core release for AMD64 or
+ARM64, checks the archive against the release's published SHA2-256 digest,
+installs a dedicated service identity, obtains a Let's Encrypt certificate
+through Nginx webroot validation, installs the Nginx TLS reverse proxy,
+initializes the shared subscription database and enables the existing
+VMess/VLESS/Trojan reconciler. DNS must already point to the VPS and TCP
+80/443 must be reachable. Certbot renewal reloads Nginx. Existing Nginx sites
+and Xray state are not overwritten.
+
+The code-level synchronizer selects enabled, unexpired credentials and
+restarts Xray after changes. The interactive panel still needs complete Xray
+account/profile lifecycle wiring and live acceptance. A successful service
+install alone does not prove client access, suspension or expiry enforcement.
+
+## OpenVPN
+
+Set MODERN_OVPN_HOST to the public DNS name or IP, with optional
+MODERN_OVPN_NETWORK (default 10.82.0.0/24), MODERN_OVPN_PORT (default 1194)
+and MODERN_OVPN_TRANSPORT (default udp), then invoke
+scripts/install.sh --install-openvpn.
+
+The adapter installs OpenVPN and Easy-RSA, interactively initializes a
+dedicated CA with a passphrase, issues a server certificate, generates a
+TLS-crypt key and CRL, renders the server config and enables the
+openvpn-server@modern-script systemd instance. The existing
+manage-openvpn-clients.py supports issue, renew, revoke and private profile
+export against that PKI. Revocation must be followed by a controlled daemon
+restart and a fresh rejected-client test.
+
+OpenVPN is not yet wired into the subscription panel's
+create/suspend/reactivate/renew/delete/expiry transaction. Do not sell or
+mark OpenVPN subscriptions active through the panel until that integration
+and real client acceptance pass.
+
+## Release gates still outstanding
+
+- Panel lifecycle wiring for Xray and OpenVPN, including safe credential
+  export, failure rollback and expiry reconciliation.
+- Real installations on separate fresh Ubuntu 20.04/22.04/24.04 and Debian
+  12/13 VPS instances, with architecture coverage where available.
+- Successful and rejected client connection tests for each protocol.
+- Account create, activate, suspend, reactivate, renew, expire and delete tests.
+- Reboot persistence, encrypted backup/restore and recovery acceptance.
+- Signed one-command bootstrap that verifies Sigstore identity, checksums
+  and release provenance before extracting root-owned files and invoking
+  this installer.
+
+No adapter opens provider firewall ports or configures forwarding/NAT
+automatically. Do not install on production until all release gates pass.
