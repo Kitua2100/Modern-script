@@ -119,7 +119,7 @@ def _export_xray_profile(protocol, username, output):
         if sep and key.strip() == "XRAY_DOMAIN":
             values[key.strip()] = value.strip()
     domain = values.get("XRAY_DOMAIN", "")
-    if not domain or any(ch in domain for ch in (" ", "\\t", "\\r", "\\n", ";", "$", chr(96))):
+    if not domain or any(ch in domain for ch in (" ", "\t", "\r", "\n", ";", "$", chr(96))):
         raise ValueError("Xray domain is not configured safely.")
 
     from lib.database_path import database_path, validate_database_file
@@ -163,7 +163,7 @@ def _export_xray_profile(protocol, username, output):
                            f"&host={domain}&path=%2Ftrojan-ws&sni={domain}#{quote(username + ' WS')}")
                 grpc_link = (f"trojan://{encoded}@{domain}:443?security=tls"
                              f"&type=grpc&serviceName=grpc-trojan&sni={domain}#{quote(username + ' gRPC')}")
-    _write_private_profile(output, ws_link + "\\n" + grpc_link)
+    _write_private_profile(output, ws_link + "\n" + grpc_link)
 
 
 def export_protocol_profile(protocol, username):
