@@ -17,8 +17,7 @@ jobs:
       - name: Validate panel syntax
         run: bash -n menu.sh
       - name: Check panel exit
-        run: printf '0
-' | bash menu.sh >/dev/null
+        run: printf '0\n' | bash menu.sh >/dev/null
       - name: Test subscription database
         run: python3 -m unittest discover -s tests
       - name: Check premium panel startup and exit
@@ -31,8 +30,7 @@ jobs:
             echo "Refused checkout unexpectedly ran as root" >&2
             exit 1
           fi
-          printf '0
-' | sudo -H python3 /root/modern-script/premium.py
+          printf '0\n' | sudo -H python3 /root/modern-script/premium.py
       - name: Check base installer syntax and plan
         run: |
           bash -n lib/install.sh
