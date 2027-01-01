@@ -53,7 +53,21 @@ plan() {
 
 
 initialize_subscription_db() {
-  initialize_subscription_db
+  install -d -o root -g root -m 0700 /root/.modern-script
+  (cd "$ROOT" && python3 - <<'PY'
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+from lib.database import initialize_all
+from lib.database_path import prepare_database, validate_database_file
+path = prepare_database()
+with closing(sqlite3.connect(path)) as db:
+    initialize_all(db)
+    db.commit()
+validate_database_file(path)
+Path(path).chmod(0o600)
+PY
+  )
 }
 
 ensure_service_identity() {
@@ -62,10 +76,12 @@ ensure_service_identity() {
   if ! getent passwd "$account" >/dev/null; then
     useradd --system --gid "$group" --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$account"
   fi
-  local actual_group shell home
+  local actual_group shell home uid groups
   actual_group="$(id -gn "$account")"
+  uid="$(id -u "$account")"
+  groups="$(id -Gn "$account")"
   IFS=: read -r _ _ _ _ _ home shell < <(getent passwd "$account")
-  [[ "$actual_group" == "$group" && "$home" == "/nonexistent" && "$shell" == "/usr/sbin/nologin" ]] ||
+  [[ "$uid" -ge 100 && "$actual_group" == "$group" && "$groups" == "$group" && "$home" == "/nonexistent" && "$shell" == "/usr/sbin/nologin" ]] ||
     die "Existing service identity $account does not match the required locked system identity."
 }
 
@@ -333,6 +349,17 @@ PY
     printf 'LISTEN_ADDRESS=%s\nENDPOINT_HOST=%s\n' "$listen" "$endpoint" > "$settings"
   else
     [[ -f "$settings" && ! -L "$settings" && "$(stat -c '%u:%a' "$settings")" == "0:600" ]] || die "Existing Shadowsocks server.env is unsafe."
+    python3 - "$settings" "$listen" "$endpoint" <<'PY'
+import sys
+from pathlib import Path
+values = {}
+for line in Path(sys.argv[1]).read_text(encoding="ascii").splitlines():
+    key, sep, value = line.partition("=")
+    if sep:
+        values[key.strip()] = value.strip()
+if values.get("LISTEN_ADDRESS") != sys.argv[2] or values.get("ENDPOINT_HOST") != sys.argv[3]:
+    raise SystemExit("Existing Shadowsocks settings differ from requested installer values.")
+PY
   fi
   initialize_subscription_db
   install_unit "$ROOT/deployment/modern-shadowsocks@.service" modern-shadowsocks@.service
