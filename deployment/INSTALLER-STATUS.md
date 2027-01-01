@@ -35,8 +35,10 @@ Optional settings: `MODERN_WG_ADDRESS` (default `10.83.0.1/24`),
 subnet and route overlap, generates a server key, creates root-only base and
 active configs, validates with `wg-quick strip`, initializes the shared
 subscription DB, installs the peer reconciler, and starts/enables the interface
-and timer. It does not configure NAT or firewall ingress. Real client
-handshake, account lifecycle and reboot acceptance remain pending.
+and timer. It does not configure NAT or firewall ingress. The panel now
+provisions peer credentials, activates/suspends/renews/deletes subscriptions
+through the shared DB, reconciles peers, and exports root-only client profiles.
+Live client handshake, expiry/reboot and recovery acceptance remain pending.
 
 ## Shadowsocks
 
@@ -52,8 +54,10 @@ sudo MODERN_SS_LISTEN_ADDRESS=10.0.0.15 \
 The installer installs `shadowsocks-libev`, creates a locked service identity
 and protected config directories, initializes the shared DB, installs the
 per-account service template and reconciliation timer, and validates settings.
-No account listener starts until a subscription is active. Live TCP/UDP
-traffic, account lifecycle and reboot acceptance remain pending.
+No account listener starts until a subscription is active. The panel now
+provisions credentials, activates/suspends/renews/deletes subscriptions through
+the shared DB, reconciles per-account services, and exports root-only connection
+profiles. Live TCP/UDP traffic, expiry/reboot and recovery acceptance remain pending.
 
 ## Not yet installable
 
