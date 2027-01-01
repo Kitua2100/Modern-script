@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install a pinned, checksum-verified Xray-core WebSocket service.
+# Install a pinned, checksum-verified Xray-core WebSocket and gRPC service.
 set -Eeuo pipefail
 umask 077
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -21,10 +21,10 @@ validate_inputs(){
 }
 plan(){
   check_platform
-  say "Xray-core WebSocket adapter plan"
+  say "Xray-core WebSocket + gRPC adapter plan"
   say "Platform: $PRETTY_NAME ($(uname -m)); release: ${MODERN_XRAY_VERSION:-not set}"
   say "Install: pinned official XTLS/Xray-core archive with SHA2-256 digest verification."
-  say "Services: dedicated modern-xray-ws identity, Xray VMess/VLESS/Trojan WS listener, Nginx TLS reverse proxy, Certbot renewal."
+  say "Services: dedicated modern-xray-ws identity, Xray VMess/VLESS/Trojan WS and gRPC listeners, Nginx TLS/HTTP2 reverse proxy, Certbot renewal."
   say "Lifecycle: existing shared account DB reconciler and 60-second systemd timer."
   say "Network: requires public DNS and inbound TCP 80/443; firewall rules are not changed."
   say "Existing Nginx site or Xray config collisions are treated as fatal."
@@ -125,8 +125,8 @@ server {
     location / { return 404; }
 }
 server {
-    listen 443 ssl;
-    listen [::]:443 ssl;
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
     server_name $domain;
     ssl_certificate /etc/letsencrypt/live/$domain/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/$domain/privkey.pem;
@@ -134,6 +134,9 @@ server {
     location = /vmess { proxy_pass http://127.0.0.1:10089; proxy_http_version 1.1; proxy_set_header Upgrade \$http_upgrade; proxy_set_header Connection "upgrade"; proxy_set_header Host \$host; proxy_read_timeout 300s; }
     location = /vless { proxy_pass http://127.0.0.1:10087; proxy_http_version 1.1; proxy_set_header Upgrade \$http_upgrade; proxy_set_header Connection "upgrade"; proxy_set_header Host \$host; proxy_read_timeout 300s; }
     location = /trojan-ws { proxy_pass http://127.0.0.1:10088; proxy_http_version 1.1; proxy_set_header Upgrade \$http_upgrade; proxy_set_header Connection "upgrade"; proxy_set_header Host \$host; proxy_read_timeout 300s; }
+    location = /grpc-vmess { grpc_pass grpc://127.0.0.1:11089; grpc_set_header Host \$host; grpc_read_timeout 300s; grpc_send_timeout 300s; }
+    location = /grpc-vless { grpc_pass grpc://127.0.0.1:11087; grpc_set_header Host \$host; grpc_read_timeout 300s; grpc_send_timeout 300s; }
+    location = /grpc-trojan { grpc_pass grpc://127.0.0.1:11088; grpc_set_header Host \$host; grpc_read_timeout 300s; grpc_send_timeout 300s; }
     location / { return 404; }
 }
 EOF
