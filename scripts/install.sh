@@ -82,6 +82,9 @@ PY
 ensure_service_identity() {
   local account="$1" group="$2"
   getent group "$group" >/dev/null || groupadd --system "$group"
+  local group_members
+  group_members="$(getent group "$group" | awk -F: '{print $4}')"
+  [[ -z "$group_members" ]] || die "Service group $group has explicit members; refusing to share service credentials."
   if ! getent passwd "$account" >/dev/null; then
     useradd --system --gid "$group" --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$account"
   fi
@@ -171,6 +174,7 @@ EOF
     candidate=""
     created_dropin=1
   fi
+  trap - EXIT
 
   if ! sshd -t; then
     (( created_dropin == 0 )) || rm -f "$dropin"
