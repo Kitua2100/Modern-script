@@ -51,6 +51,7 @@ install_openvpn(){
   fi
 
   local pki=/etc/openvpn/server/modern-script
+  install -d -o root -g root -m 0700 /etc/openvpn/server
   install -d -o root -g root -m 0700 "$pki"
   export EASYRSA_PKI="$pki"
   say "Creating the OpenVPN CA. You will be prompted to set and confirm its passphrase."
@@ -65,7 +66,17 @@ install_openvpn(){
   chmod 0644 "$pki/ca.crt" "$pki/crl.pem"
   chmod 0600 "$pki/tls-crypt.key"
 
-  local candidate=/etc/openvpn/server/modern-script.conf
+  local candidate unit
+  if systemctl cat openvpn-server@.service >/dev/null 2>&1; then
+    candidate=/etc/openvpn/server/modern-script.conf
+    unit=openvpn-server@modern-script.service
+  elif systemctl cat openvpn@.service >/dev/null 2>&1; then
+    candidate=/etc/openvpn/modern-script.conf
+    unit=openvpn@modern-script.service
+  else
+    die "The installed OpenVPN package provides no supported systemd instance template."
+  fi
+  [[ ! -e "$candidate" && ! -L "$candidate" ]] || die "OpenVPN server config already exists: $candidate"
   python3 "$ROOT/deployment/render-openvpn.py" --network "$network" --port "$port" --transport "$transport" --openvpn-version "$version" --pki-dir "$pki" > "$candidate"
   cat >> "$candidate" <<'EOF'
 user nobody
@@ -77,9 +88,9 @@ EOF
   chmod 0600 "$candidate"
   if [[ "$transport" == udp ]]; then printf '%s\n' "explicit-exit-notify 1" >> "$candidate"; fi
   systemctl daemon-reload
-  systemd-analyze verify openvpn-server@modern-script.service
-  systemctl enable --now openvpn-server@modern-script.service
-  systemctl is-active --quiet openvpn-server@modern-script.service || die "OpenVPN server did not become active."
+  systemd-analyze verify "$unit"
+  systemctl enable --now "$unit"
+  systemctl is-active --quiet "$unit" || die "OpenVPN server did not become active."
   say "OpenVPN server installed on $host:$port/$transport."
   say "Manage certificates with deployment/manage-openvpn-clients.py --pki-dir $pki."
   say "Revocation must be followed by a controlled service restart and a fresh rejected-client test."
