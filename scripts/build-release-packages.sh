@@ -44,8 +44,12 @@ for arch in amd64 arm64; do
     esac
   done
 
-  tar -C "$package" -czf "$OUT/modern-script-linux-$arch.tar.gz" .
-  tar -tzf "$OUT/modern-script-linux-$arch.tar.gz" | grep -q './BUILD-INFO'
+  archive="$OUT/modern-script-linux-$arch.tar.gz"
+  tar -C "$package" -czf "$archive" .
+  listing="$OUT/$arch.contents"
+  tar -tzf "$archive" > "$listing"
+  grep -Fqx './BUILD-INFO' "$listing"
+  rm -f "$listing"
 done
 
 (
