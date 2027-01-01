@@ -68,7 +68,6 @@ def menu(db):
     from lib.ssh_passwords import create_password_account, suspend_account, reactivate_account, update_expiry, delete_account, reconcile_accounts, change_password
     from lib.readiness import show_readiness
     from lib.integration_report import integration_report
-    from lib.vmess_accounts import ensure_credential, connection_link
     from lib.protocol_runtime import (
         provision_protocol_account, reconcile_protocol,
         export_protocol_profile, remove_protocol_profile,
@@ -77,7 +76,7 @@ def menu(db):
         print("\nFRANCIS TECHNOLOGIES KENYA — Premium management preview")
         print("Developer WhatsApp: +254717640862")
         print("SSH accounts use Linux usernames and passwords; SSH lifecycle actions affect the host.")
-        print("1 Create premium\n2 Create trial\n3 Renew\n4 Activate\n5 Suspend\n6 Delete\n7 List\n8 Search\n9 Expired\n10 Process expiry\n11 Subscription statistics\n12 Inspect SSH identity\n13 Dependency readiness\n14 Integration report\n15 Generate VMess link\n16 Change SSH password\n0 Return")
+        print("1 Create premium\n2 Create trial\n3 Renew\n4 Activate\n5 Suspend\n6 Delete\n7 List\n8 Search\n9 Expired\n10 Process expiry\n11 Subscription statistics\n12 Inspect SSH identity\n13 Dependency readiness\n14 Integration report\n15 VMess links (not yet installed)\n16 Change SSH password\n0 Return")
         try:
             choice = input("Select: ").strip()
             if choice == "0":
@@ -156,17 +155,27 @@ def menu(db):
                 if protocol_row[0] in ("wireguard", "shadowsocks"):
                     protocol = protocol_row[0]
                     if action == "activate":
-                        provision_protocol_account(db, protocol, name)
-                    change_account(db, name, action, expiry)
-                    try:
-                        reconcile_protocol(protocol)
-                    finally:
-                        if action in ("deactivate", "delete"):
-                            remove_protocol_profile(protocol, name)
-                    if action == "activate":
-                        profile = export_protocol_profile(protocol, name)
-                        print(protocol.capitalize(), "account reactivated. Private client profile:", profile)
+                        try:
+                            provision_protocol_account(db, protocol, name)
+                            change_account(db, name, action, expiry)
+                            reconcile_protocol(protocol)
+                            profile = export_protocol_profile(protocol, name)
+                            print(protocol.capitalize(), "account reactivated. Private client profile:", profile)
+                        except BaseException:
+                            with db:
+                                db.execute("UPDATE accounts SET enabled=0 WHERE username=?", (name,))
+                            try:
+                                reconcile_protocol(protocol, required=False)
+                            except Exception:
+                                pass
+                            raise
                     else:
+                        change_account(db, name, action, expiry)
+                        try:
+                            reconcile_protocol(protocol)
+                        finally:
+                            if action in ("deactivate", "delete"):
+                                remove_protocol_profile(protocol, name)
                         print(protocol.capitalize(), "account", action + "d and service reconciliation requested.")
                     continue
                 if protocol_row[0] != "ssh":
@@ -216,11 +225,7 @@ def menu(db):
             elif choice == "14":
                 print(integration_report(db))
             elif choice == "15":
-                name = input("Username: ").strip()
-                domain = input("VPN domain: ").strip()
-                ensure_credential(db, name)
-                print("Private connection link (desired configuration only):")
-                print(connection_link(db, name, domain))
+                raise ValueError("Xray/VMess links are disabled until the verified Xray server installer and live service checks are complete.")
             elif choice == "16":
                 from lib.ssh_passwords import change_password
                 name = input("Username: ").strip()
