@@ -46,7 +46,7 @@ host = os.environ["MODERN_OVPN_HOST"]
 try:
     ipaddress.ip_address(host)
 except ValueError:
-    if not re.fullmatch(r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}", host):
+    if not re.fullmatch(r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}", host):
         raise SystemExit("MODERN_OVPN_HOST must be a valid DNS name or IP address.")
 network = ipaddress.IPv4Network(os.environ["MODERN_OVPN_NETWORK"], strict=True)
 if not network.is_private or not 16 <= network.prefixlen <= 28:
