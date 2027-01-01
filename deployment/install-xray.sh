@@ -66,10 +66,16 @@ install_xray(){
   /usr/local/bin/xray version >/dev/null
 
   getent group modern-xray-ws >/dev/null || groupadd --system modern-xray-ws
+  [[ -z "$(getent group modern-xray-ws | awk -F: '{print $4}')" ]] || die "modern-xray-ws group has supplementary members."
   if ! getent passwd modern-xray-ws >/dev/null; then
     useradd --system --gid modern-xray-ws --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin modern-xray-ws
   fi
-  [[ "$(id -gn modern-xray-ws)" == modern-xray-ws && "$(id -Gn modern-xray-ws)" == modern-xray-ws ]] || die "Existing modern-xray-ws identity is not isolated."
+  local service_uid service_home service_shell
+  IFS=: read -r _ _ service_uid _ _ service_home service_shell < <(getent passwd modern-xray-ws)
+  [[ "$service_uid" -ge 100 && "$(id -gn modern-xray-ws)" == modern-xray-ws &&
+     "$(id -Gn modern-xray-ws)" == modern-xray-ws &&
+     "$service_home" == /nonexistent && "$service_shell" == /usr/sbin/nologin ]] ||
+    die "Existing modern-xray-ws identity is not an isolated locked service account."
   install -d -o root -g modern-xray-ws -m 0750 /etc/modern-xray-ws
   install -o root -g root -m 0600 /dev/null /etc/modern-xray-ws/domain.env
   printf 'XRAY_DOMAIN=%s\n' "$domain" > /etc/modern-xray-ws/domain.env
