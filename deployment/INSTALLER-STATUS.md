@@ -90,7 +90,7 @@ scripts/install.sh --install-openvpn.
 The adapter installs OpenVPN and Easy-RSA, interactively initializes a
 dedicated CA with a passphrase, issues a server certificate, generates a
 TLS-crypt key and CRL, renders the server config and enables the
-openvpn-server@modern-script systemd instance. The existing
+OpenVPN systemd instance (openvpn-server@ on newer packages, with openvpn@ fallback for older Ubuntu packages). The existing
 manage-openvpn-clients.py supports issue, renew, revoke and private profile
 export against that PKI. Revocation must be followed by a controlled daemon
 restart and a fresh rejected-client test.
@@ -102,11 +102,11 @@ and real client acceptance pass.
 
 ## Release gates still outstanding
 
-- Panel lifecycle wiring for Xray and OpenVPN, including safe credential
-  export, failure rollback and expiry reconciliation.
+- OpenVPN panel lifecycle wiring, including certificate rotation, safe profile
+  export, revocation/reload, failure rollback and expiry reconciliation.
 - Real installations on separate fresh Ubuntu 20.04/22.04/24.04 and Debian
   12/13 VPS instances, with architecture coverage where available.
-- Successful and rejected client connection tests for each protocol.
+- Successful and rejected client connection tests for each protocol, including Xray.
 - Account create, activate, suspend, reactivate, renew, expire and delete tests.
 - Reboot persistence, encrypted backup/restore and recovery acceptance.
 - Signed one-command bootstrap that verifies Sigstore identity, checksums
