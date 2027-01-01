@@ -222,7 +222,7 @@ def menu(db):
                             print(f"WARNING: {expired_protocol} expiry enforcement for {expired_name} needs attention: {exc}")
                 if skipped:
                     print("SSH accounts requiring ownership review:", ", ".join(skipped))
-                for protocol in ("wireguard", "shadowsocks"):
+                for protocol in ("wireguard", "shadowsocks", "vmess", "vless", "trojan"):
                     try:
                         if reconcile_protocol(protocol, required=False):
                             print(protocol.capitalize(), "accounts reconciled.")
@@ -237,7 +237,12 @@ def menu(db):
             elif choice == "14":
                 print(integration_report(db))
             elif choice == "15":
-                raise ValueError("Xray/VMess links are disabled until the verified Xray server installer and live service checks are complete.")
+                protocol = input("Xray protocol (vmess/vless/trojan): ").strip().lower()
+                if protocol not in ("vmess", "vless", "trojan"):
+                    raise ValueError("Select vmess, vless or trojan.")
+                username = input("Username: ").strip()
+                profile = export_protocol_profile(protocol, username)
+                print("Private Xray client link exported to:", profile)
             elif choice == "16":
                 from lib.ssh_passwords import change_password
                 name = input("Username: ").strip()
