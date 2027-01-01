@@ -12,6 +12,7 @@ jobs:
           bash -n genz.sh
           bash -n lib/platform.sh
           bash -n lib/preflight.sh
+          bash -n lib/banner.sh
       - name: Check help
         run: bash genz.sh --help
       - name: Validate panel syntax
