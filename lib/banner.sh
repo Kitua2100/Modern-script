@@ -19,7 +19,7 @@ install_ssh_banner() {
     mkdir -p "$(dirname -- "$banner_file")"
     local tmpdir
     tmpdir="$(mktemp -d)"
-    trap 'rm -rf -- "$tmpdir"' RETURN
+    trap 'rm -rf -- "$tmpdir"' EXIT
     cp -a "$sshd_config" "$tmpdir/sshd_config"
     if [[ -e "$banner_file" ]]; then cp -a "$banner_file" "$tmpdir/banner"; fi
     if [[ -e "$dropbear_config" ]]; then cp -a "$dropbear_config" "$tmpdir/dropbear"; fi
