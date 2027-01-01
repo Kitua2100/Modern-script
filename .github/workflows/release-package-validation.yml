@@ -1,0 +1,58 @@
+name: Release archive validation
+
+on:
+  pull_request:
+    paths:
+      - "cmd/**"
+      - "internal/**"
+      - "lib/**"
+      - "deployment/**"
+      - "docs/**"
+      - "scripts/**"
+      - "web/**"
+      - ".github/workflows/release.yml"
+      - ".github/workflows/release-package-validation.yml"
+      - "scripts/build-release-packages.sh"
+      - "go.mod"
+      - "go.sum"
+      - "genz.sh"
+      - "menu.sh"
+      - "premium.py"
+      - "README.md"
+      - "LICENSE"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.5"
+          cache: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Build dashboard
+        working-directory: web
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+      - name: Install archive inspection tools
+        run: sudo apt-get update && sudo apt-get install -y file
+      - name: Build and validate AMD64 and ARM64 archives
+        run: bash scripts/build-release-packages.sh "$RUNNER_TEMP/modern-script-dist"
+      - name: Verify archive manifests
+        run: |
+          set -euo pipefail
+          for arch in amd64 arm64; do
+            archive="$RUNNER_TEMP/modern-script-dist/modern-script-linux-$arch.tar.gz"
+            listing="$(tar -tzf "$archive")"
+            for required in ./bin/modern-script ./bin/modern-script-api ./bin/modern-script-helper ./web/index.html ./lib/ ./deployment/ ./docs/ ./BUILD-INFO; do
+              grep -Fqx "$required" <<<"$listing" || { echo "Archive $arch is missing $required" >&2; exit 1; }
+            done
+          done
