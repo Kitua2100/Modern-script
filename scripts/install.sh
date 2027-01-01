@@ -147,11 +147,14 @@ install_ssh() {
   [[ -d /etc/ssh/sshd_config.d ]] || die "OpenSSH drop-in directory is missing; refusing to edit the main sshd_config."
   grep -Eq '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf([[:space:]]|$)' /etc/ssh/sshd_config || die "Main sshd_config does not include the standard drop-in directory; manual review required."
   getent group msvpn_clients >/dev/null || groupadd --system msvpn_clients
-  local group_members
+  local group_members group_gid unsafe_members
   group_members="$(getent group msvpn_clients | awk -F: '{print $4}')"
   [[ -z "$group_members" ]] || die "msvpn_clients has explicit supplementary members; review group membership before installation."
+  group_gid="$(getent group msvpn_clients | awk -F: '{print $3}')"
+  unsafe_members="$(awk -F: -v gid="$group_gid" '$4 == gid && $1 !~ /^msvpn_[a-z][a-z0-9_-]{0,23}$/ {print $1}' /etc/passwd)"
+  [[ -z "$unsafe_members" ]] || die "msvpn_clients is the primary group of unrelated users: $unsafe_members"
 
-  install -d -o root -g root -m 0755 /etc/modern-script
+  ensure_directory /etc/modern-script root root 0755
   local dropin=/etc/ssh/sshd_config.d/90-modern-script.conf
   local candidate
   candidate="$(mktemp /etc/ssh/sshd_config.d/.modern-script.XXXXXX)"
