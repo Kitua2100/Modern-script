@@ -10,7 +10,7 @@ This document defines the minimum contents of each signed Linux release archive.
 - `web/`: built React dashboard.
 - `lib/`: Python and shell protocol, account, database, backup and host modules.
 - `deployment/`: protocol renderers, account managers, service units, Nginx examples and deployment checks.
-- `scripts/`: encrypted backup and restore entry points.
+- `scripts/install.sh`: real SSH service installation adapter.\n- `scripts/backup-encrypted.sh`, `scripts/restore-encrypted.sh`: encrypted control-plane backup and restore entry points.
 - `docs/`: operator, security, architecture and recovery documentation.
 - `genz.sh`, `menu.sh`, `premium.py`: current terminal entry points.
 - `README.md`, `LICENSE`: project overview and license.
