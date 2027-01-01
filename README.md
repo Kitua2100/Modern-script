@@ -23,9 +23,10 @@ Cloning requires GitHub read access while the repository is private. Once it
 is public, the same clone command works without GitHub sign-in.
 
 The compatibility check inspects the host. The menu opens the server dashboard
-and subscription panel. For the optional base package installer, review
-`bash genz.sh --plan`, then run `sudo bash genz.sh --install-base` and type
-`INSTALL`. Follow a protocol guide below to configure and start its service.
+and subscription panel. The optional `genz.sh --install-base` helper installs
+only base Python/certificate dependencies; it does not install VPN services.
+The new adapter-based service installer is still in draft and must be used only
+on an isolated staging VPS. See the [installer status and adapter commands](deployment/INSTALLER-STATUS.md).
 
 ## Compatibility
 
@@ -79,8 +80,14 @@ Choose **Premium user management** in the menu. Enter validity in days or a
 last valid UTC date for premium accounts. Trials use minutes. SSH accounts are created as restricted Linux users with a password and expiry;
 no public key is required. Run the panel with `sudo -H` so it can provision
 managed SSH users and share the root-owned database with the expiry timer.
-Other protocol records remain metadata-only until their respective live
-integrations are configured. See the [SSH guide](deployment/SSH.md) for setup.
+The current installer adapters support SSH, WireGuard and Shadowsocks.
+The subscription panel connects WireGuard and Shadowsocks account creation,
+activation, suspension, renewal, deletion and expiry to their service
+reconcilers, and exports client profiles into root-only directories. These
+integrations still require isolated live traffic, expiry and reboot acceptance.
+OpenVPN and Xray are not yet installable through the panel; new accounts for
+those protocols are blocked until their server and lifecycle adapters are ready.
+See the [installer status](deployment/INSTALLER-STATUS.md) and [SSH guide](deployment/SSH.md).
 The panel runs with `sudo -H` and stores records in the administrator-owned `~/.modern-script/accounts.db` (normally `/root/.modern-script/accounts.db`). Existing non-root databases require a reviewed migration; they are not copied automatically.
 Use the [standalone VMess guide](deployment/VMESS.md) for VMess credential management.
 The shared WebSocket bundle uses its own credential files. Account-sharing
