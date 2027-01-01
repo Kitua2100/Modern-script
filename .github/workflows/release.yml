@@ -50,6 +50,10 @@ jobs:
         uses: sigstore/cosign-installer@v3.10.0
       - name: Sign release checksums with GitHub OIDC
         run: cosign sign-blob --yes --bundle dist/checksums.txt.sigstore.json dist/checksums.txt
+      - name: Sign the one-command bootstrap
+        run: |
+          cp scripts/bootstrap.sh dist/bootstrap.sh
+          cosign sign-blob --yes --bundle dist/bootstrap.sh.sigstore.json dist/bootstrap.sh
       - name: Attest release checksums
         uses: actions/attest-build-provenance@v3
         with:
@@ -62,3 +66,5 @@ jobs:
             dist/modern-script-linux-*.tar.gz
             dist/checksums.txt
             dist/checksums.txt.sigstore.json
+            dist/bootstrap.sh
+            dist/bootstrap.sh.sigstore.json
