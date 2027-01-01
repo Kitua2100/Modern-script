@@ -7,7 +7,6 @@ install_ssh_banner() {
     local banner_file="${root_prefix}/etc/kyt.txt"
     local sshd_config="${root_prefix}/etc/ssh/sshd_config"
     local dropbear_config="${root_prefix}/etc/default/dropbear"
-    local ssh_backup="" dropbear_backup="" banner_backup=""
     local sshd_bin
 
     if [[ -z "$root_prefix" && "$EUID" -ne 0 ]]; then
