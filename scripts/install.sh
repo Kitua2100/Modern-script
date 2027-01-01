@@ -48,7 +48,7 @@ plan() {
   say "Expiry: install and enable ModernScript SSH reconciler timer"
   say "Firewall: unchanged; no ports opened"
   say "Other protocols: not installed by this adapter; OpenVPN lifecycle, Xray/WireGuard/Shadowsocks server bootstrap are separate adapters."
-  say "Production safety: existing SSH configuration backed up; daemon config tested before reload."
+  say "Production safety: existing SSH configuration is not overwritten; the additive drop-in is tested before reload."
 }
 
 install_ssh() {
@@ -57,7 +57,6 @@ install_ssh() {
   detect_os
   [[ -d /run/systemd/system ]] || die "A running systemd host is required."
   command -v apt-get >/dev/null || die "APT is required."
-  command -v sshd >/dev/null || true
 
   say "Refreshing APT metadata and installing SSH/Python prerequisites..."
   apt-get update
@@ -125,10 +124,13 @@ EOF
     die "Could not evaluate effective SSH policy for the managed group."
   fi
   (( probe_created == 0 )) || userdel msvpn_installer_probe
-  grep -qx 'authenticationmethods password' <<<"$effective" || die "Managed SSH authentication policy did not validate."
-  grep -qx 'passwordauthentication yes' <<<"$effective" || die "Managed SSH password authentication did not validate."
-  grep -qx 'permittty no' <<<"$effective" || die "Managed SSH TTY restriction did not validate."
-  grep -qx 'allowtcpforwarding local' <<<"$effective" || die "Managed SSH forwarding policy did not validate."
+  if ! grep -qx 'authenticationmethods password' <<<"$effective" ||
+     ! grep -qx 'passwordauthentication yes' <<<"$effective" ||
+     ! grep -qx 'permittty no' <<<"$effective" ||
+     ! grep -qx 'allowtcpforwarding local' <<<"$effective"; then
+    (( created_dropin == 0 )) || rm -f "$dropin"
+    die "Effective managed SSH policy did not match the required restrictions."
+  fi
 
   install -d -o root -g root -m 0700 /root/.modern-script
   (cd "$ROOT" && python3 - <<'PY'
