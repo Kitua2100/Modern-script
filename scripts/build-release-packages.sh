@@ -22,7 +22,7 @@ for arch in amd64 arm64; do
   cp -R "$ROOT/lib" "$ROOT/deployment" "$package/"
   cp "$ROOT/genz.sh" "$ROOT/menu.sh" "$ROOT/premium.py" "$ROOT/README.md" "$ROOT/LICENSE" "$package/"
   cp -R "$ROOT/docs/." "$package/docs/"
-  cp "$ROOT/scripts/install.sh" "$ROOT/scripts/backup-encrypted.sh" "$ROOT/scripts/restore-encrypted.sh" "$package/scripts/"
+  cp "$ROOT/scripts/install.sh" "$ROOT/scripts/bootstrap.sh" "$ROOT/scripts/backup-encrypted.sh" "$ROOT/scripts/restore-encrypted.sh" "$package/scripts/"
   chmod 0755 "$package/bin/"*
 
   {
@@ -32,7 +32,7 @@ for arch in amd64 arm64; do
     printf 'Built at: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   } > "$package/BUILD-INFO"
 
-  for required in bin/modern-script bin/modern-script-api bin/modern-script-helper web/index.html genz.sh menu.sh premium.py README.md LICENSE BUILD-INFO lib deployment docs scripts/install.sh scripts/backup-encrypted.sh scripts/restore-encrypted.sh; do
+  for required in bin/modern-script bin/modern-script-api bin/modern-script-helper web/index.html genz.sh menu.sh premium.py README.md LICENSE BUILD-INFO lib deployment docs scripts/install.sh scripts/bootstrap.sh scripts/backup-encrypted.sh scripts/restore-encrypted.sh; do
     [[ -e "$package/$required" ]] || { echo "Missing $arch package entry: $required" >&2; exit 1; }
   done
 
