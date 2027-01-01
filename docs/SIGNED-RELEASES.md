@@ -1,26 +1,46 @@
-# Release signature verification
+# Signed release and one-command bootstrap
 
-Release assets are built on Ubuntu 24.04 for Linux amd64 and arm64. The release
-workflow signs `checksums.txt` with Sigstore keyless signing backed by GitHub
-Actions OIDC and publishes a GitHub build-provenance attestation.
+ModernScript release archives are built for Linux AMD64 and ARM64. GitHub
+Actions signs both the SHA-256 checksum manifest and the bootstrap script
+with Sigstore keyless signing backed by GitHub Actions OIDC. The workflow also
+publishes a GitHub build-provenance attestation for the checksum manifest.
 
-Install cosign, download the release checksums and its `.sigstore.json` bundle,
-then verify before trusting any archive:
+## Verify and run the bootstrap
 
-```bash
-cosign verify-blob \
-  --bundle checksums.txt.sigstore.json \
+Install the Sigstore cosign CLI first. The following command downloads the
+bootstrap and its signature bundle, verifies the GitHub Actions workflow
+identity before executing it, then downloads and verifies the selected
+architecture archive before extracting anything:
+
+\`\`\`bash
+tmp="$(mktemp -d)" && \
+curl -fsSL https://github.com/Kitua2100/Modern-script/releases/latest/download/bootstrap.sh -o "$tmp/bootstrap.sh" && \
+curl -fsSL https://github.com/Kitua2100/Modern-script/releases/latest/download/bootstrap.sh.sigstore.json -o "$tmp/bootstrap.sh.sigstore.json" && \
+cosign verify-blob --bundle "$tmp/bootstrap.sh.sigstore.json" \
   --certificate-identity-regexp '^https://github.com/Kitua2100/Modern-script/.github/workflows/release.yml@refs/tags/v.*$' \
-  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
-  checksums.txt
-sha256sum -c checksums.txt
-```
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com "$tmp/bootstrap.sh" && \
+sudo bash "$tmp/bootstrap.sh" && rm -rf "$tmp"
+\`\`\`
 
-Only after both commands succeed should the archive be extracted or installed.
-Use protected version tags and require review of changes to release workflows.
-The signed checksum manifest authenticates the archive hashes; the separate
-GitHub provenance attestation records the build workflow and source revision.
+The bootstrap verifies the signed checksums.txt bundle and the SHA-256 digest
+of the selected AMD64 or ARM64 release archive. It rejects unsupported OS
+versions, unsafe archive paths, links and special files, refuses to overwrite
+an existing /opt/modern-script installation, extracts as root-owned files and
+then invokes the actual service installer.
 
-A release is not approved merely because this workflow exists. It must complete
-successfully, its signatures must verify from a clean machine, and the supported
-OS test matrix and backup restore drill must pass first.
+By default it installs SSH. Set MODERN_PROTOCOLS to a comma-separated list
+from ssh,wireguard,shadowsocks,xray,openvpn to select additional adapters.
+Their required endpoint/domain settings must be supplied as environment
+variables. For example, Xray requires MODERN_XRAY_VERSION,
+MODERN_XRAY_DOMAIN and MODERN_XRAY_EMAIL.
+
+The release workflow also publishes provenance for checksums.txt. The
+bootstrap currently verifies the Sigstore identity and checksum manifest;
+the provenance attestation remains separately inspectable with GitHub CLI:
+
+\`\`\`bash
+gh attestation verify checksums.txt --repo Kitua2100/Modern-script
+\`\`\`
+
+Do not run a release on a production server until the clean-VM installation,
+client lifecycle, reboot and encrypted restore acceptance gates pass.
