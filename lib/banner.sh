@@ -35,7 +35,7 @@ install_ssh_banner() {
     local rewritten
     rewritten="$(mktemp)"
     awk '!/^[[:space:]]*Banner[[:space:]]+/ && !/^[[:space:]]*#[[:space:]]*Banner[[:space:]]+/' "$sshd_config" > "$rewritten"
-    printf '\n# ModernScript managed SSH login banner\nBanner /etc/kyt.txt\n' >> "$rewritten"
+    printf '\nMatch all\n# ModernScript managed SSH login banner\nBanner /etc/kyt.txt\n' >> "$rewritten"
     cat "$rewritten" > "$sshd_config"
     rm -f "$rewritten"
 
@@ -60,6 +60,14 @@ install_ssh_banner() {
                 printf '%s\n' 'Could not reload OpenSSH; previous files restored.' >&2
                 return 1
             }
+            if [[ -f "$dropbear_config" ]] && systemctl is-active --quiet dropbear; then
+                systemctl restart dropbear || {
+                    rollback_banner
+                    systemctl restart dropbear 2>/dev/null || true
+                    printf '%s\\n' 'Could not restart Dropbear; previous files restored.' >&2
+                    return 1
+                }
+            fi
         else
             service ssh reload || { rollback_banner; return 1; }
         fi
